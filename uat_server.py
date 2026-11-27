@@ -64,7 +64,8 @@ MOCK_CONFIG = {
     "TEXT_SALAM_CLOSING": "With warm regards and heartfelt gratitude,",
     "TEXT_SIGNATURE": "With Love & Gratitude,",
     "TEXT_FAMILY": "",
-    "CONTACT_EMAIL": "rsvp@chandrikawedsxudong.com"
+    "CONTACT_EMAIL": "rsvp@chandrikawedsxudong.com",
+    "ADMIN_NOTIFY_EMAIL": "adi2002rawat@gmail.com, rawatchandrika05@gmail.com"
 }
 
 MOCK_GUESTS = [
@@ -274,6 +275,31 @@ class UATRequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(json.dumps(MOCK_RSVPS).encode("utf-8"))
             return
 
+        if re.match(r"^/api/rsvp/\d+/quick-decide$", path):
+            rid = int(path.split("/")[3])
+            target = next((r for r in MOCK_RSVPS if r["id"] == rid), None)
+            if not target:
+                self.send_response(404)
+                self.end_headers_with_cors("text/html; charset=utf-8")
+                self.wfile.write(b"<h2>RSVP not found</h2>")
+                return
+            checks = "".join([
+                f'<label style="display:block;margin:8px 0;"><input type="checkbox" name="events[]" value="{k}" checked> {lbl}</label>'
+                for k, lbl in [("MEHENDI", "Mehendi (14 Feb 4:00 PM)"), ("HALDI", "Haldi (15 Feb 9:00 AM)"), ("WEDDING", "Wedding (15 Feb 3:00 PM - 10:00 PM)")]
+            ])
+            html = f'''<!DOCTYPE html><html><body style="font-family:Arial;background:#FAF5EB;padding:24px;">
+            <div style="max-width:480px;margin:auto;background:#fff;border:2px solid #D4AF37;border-radius:16px;padding:22px;">
+            <h2 style="color:#8C1D24;margin-top:0;">Quick Host Approval: {target["guest_name"]}</h2>
+            <p>{target.get("email", "")} &bull; {target.get("guest_count", 1)} Guests</p>
+            <form method="POST">{checks}
+            <button type="submit" name="decision" value="APPROVED" style="padding:12px 18px;background:#059669;color:#fff;border:none;border-radius:10px;font-weight:bold;">Accept &amp; Email Guest</button>
+            <button type="submit" name="decision" value="DECLINED" style="padding:12px 18px;background:#FFF1F2;color:#BE123C;border:1px solid #FECDD3;border-radius:10px;font-weight:bold;">Decline</button>
+            </form></div></body></html>'''
+            self.send_response(200)
+            self.end_headers_with_cors("text/html; charset=utf-8")
+            self.wfile.write(html.encode("utf-8"))
+            return
+
         if path.startswith("/api/rsvp/"):
             token = path.split("/api/rsvp/")[1].strip()
             matched_guest = next((g for g in MOCK_GUESTS if g["token"].lower() == token.lower()), None)
@@ -367,10 +393,28 @@ class UATRequestHandler(BaseHTTPRequestHandler):
                 "created_at": now_iso,
             }
             MOCK_RSVPS.insert(0, new_req)
-            print(f"[UAT EMAIL -> ADMIN] New RSVP request from {guest_name} ({email}) for {req_events}", flush=True)
+            notify_str = MOCK_CONFIG.get("ADMIN_NOTIFY_EMAIL", "adi2002rawat@gmail.com, rawatchandrika05@gmail.com")
+            print(f"[UAT EMAIL -> HOSTS {notify_str}] New RSVP request from {guest_name} ({email}) for {req_events} | Quick Approve: http://localhost:3000/api/rsvp/{new_id}/quick-decide", flush=True)
             self.send_response(200)
             self.end_headers_with_cors("application/json; charset=utf-8")
-            self.wfile.write(json.dumps({"success": True, **new_req}).encode("utf-8"))
+            self.wfile.write(json.dumps({"success": True, "adminNotified": True, "adminNotifyRecipients": [e.strip() for e in notify_str.split(",") if e.strip()], **new_req}).encode("utf-8"))
+            return
+
+        if re.match(r"^/api/rsvp/\d+/quick-decide$", path):
+            rid = int(path.split("/")[3])
+            qs_form = parse_qs(body_bytes.decode("utf-8", errors="ignore"))
+            decision = (qs_form.get("decision", ["APPROVED"])[0] or "APPROVED").upper()
+            chosen = qs_form.get("events[]") or ["MEHENDI", "HALDI", "WEDDING"]
+            target = next((r for r in MOCK_RSVPS if r["id"] == rid), None)
+            if target:
+                now_iso = datetime.now(timezone.utc).isoformat()
+                target["approval_status"] = decision
+                target["approved_events"] = chosen
+                target["reviewed_at"] = now_iso
+            self.send_response(200)
+            self.end_headers_with_cors("text/html; charset=utf-8")
+            msg = f"Invitation Accepted! Confirmation email sent to {target.get('email','')}" if target else "Updated!"
+            self.wfile.write(f"<html><body style='font-family:Arial;padding:30px;text-align:center;'><h2>{msg}</h2></body></html>".encode("utf-8"))
             return
 
         if re.match(r"^/api/rsvp/\d+/decision$", path):
@@ -433,16 +477,18 @@ class UATRequestHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/test-email":
-            to_email = (body.get("to") or "").strip()
-            if not to_email or "@" not in to_email:
+            raw_to = (body.get("to") or "").strip()
+            rcpts = [e.strip() for e in re.split(r"[\s,;]+", raw_to) if "@" in e]
+            if not rcpts:
                 self.send_response(400)
                 self.end_headers_with_cors("application/json; charset=utf-8")
                 self.wfile.write(json.dumps({"success": False, "error": "Invalid recipient email"}).encode("utf-8"))
                 return
-            print(f"[UAT TEST EMAIL -> {to_email}] Simulated SMTP/HTML delivery OK", flush=True)
+            joined = ", ".join(rcpts)
+            print(f"[UAT TEST EMAIL -> {joined}] Simulated SMTP/HTML delivery OK", flush=True)
             self.send_response(200)
             self.end_headers_with_cors("application/json; charset=utf-8")
-            self.wfile.write(json.dumps({"success": True, "method": "uat_mock", "error": "", "to": to_email}).encode("utf-8"))
+            self.wfile.write(json.dumps({"success": True, "method": "uat_mock", "error": "", "to": joined}).encode("utf-8"))
             return
 
         if re.match(r"^/api/guests/\d+/send-email$", path) or path == "/api/guests/bulk-email":

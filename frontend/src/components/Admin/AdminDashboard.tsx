@@ -865,13 +865,13 @@ const SettingsTab: React.FC = () => {
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-              Admin Notification Email
+              Host Alert Emails (comma-separated for multiple)
             </label>
             <input
-              type="email"
-              value={rawConfig.ADMIN_NOTIFY_EMAIL ?? ""}
+              type="text"
+              value={rawConfig.ADMIN_NOTIFY_EMAIL ?? "adi2002rawat@gmail.com, rawatchandrika05@gmail.com"}
               onChange={(e) => handleChange("ADMIN_NOTIFY_EMAIL", e.target.value)}
-              placeholder="rsvp@chandrikawedsxudong.com"
+              placeholder="adi2002rawat@gmail.com, rawatchandrika05@gmail.com"
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs outline-none focus:border-amber-600 focus:bg-white"
             />
           </div>
@@ -925,10 +925,10 @@ const SettingsTab: React.FC = () => {
         {/* Built-in Test Email Action */}
         <div className="pt-2 border-t border-amber-900/10 flex flex-col sm:flex-row gap-2 sm:items-center">
           <input
-            type="email"
+            type="text"
             value={testEmailTo}
             onChange={(e) => setTestEmailTo(e.target.value)}
-            placeholder="Enter your email to test delivery (e.g. yourname@gmail.com)"
+            placeholder="adi2002rawat@gmail.com, rawatchandrika05@gmail.com"
             className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-amber-600"
           />
           <button

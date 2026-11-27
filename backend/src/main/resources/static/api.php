@@ -207,6 +207,13 @@ try {
         }
         $pdo->prepare("INSERT INTO config (config_key, config_value) VALUES ('MIGRATION_GALLERY_V3', 'done') ON DUPLICATE KEY UPDATE config_value = 'done'")->execute();
     }
+    $migV4 = $pdo->prepare("SELECT config_value FROM config WHERE config_key = 'MIGRATION_NOTIFY_EMAILS_V4'");
+    $migV4->execute();
+    if (!$migV4->fetchColumn()) {
+        $notifyEmails = 'adi2002rawat@gmail.com, rawatchandrika05@gmail.com';
+        $pdo->prepare("INSERT INTO config (config_key, config_value) VALUES ('ADMIN_NOTIFY_EMAIL', ?) ON DUPLICATE KEY UPDATE config_value = VALUES(config_value)")->execute([$notifyEmails]);
+        $pdo->prepare("INSERT INTO config (config_key, config_value) VALUES ('MIGRATION_NOTIFY_EMAILS_V4', 'done') ON DUPLICATE KEY UPDATE config_value = 'done'")->execute();
+    }
 } catch (Exception $e) {
     // Migration check passed
 }
@@ -215,7 +222,7 @@ try {
 $chkStmt = $pdo->query("SELECT COUNT(*) FROM config");
 if ($chkStmt->fetchColumn() == 0) {
     $seedJson = <<<'SEEDJSON'
-{"BRIDE_NICKNAME": "Chandrika", "BRIDE_FULLNAME": "Chandrika", "BRIDE_PARENTS": "Beloved daughter of Mr. & Mrs. Sharma", "BRIDE_INSTAGRAM": "chandrika_c", "BRIDE_IMAGE": "/couple/formal_portrait.jpg", "GROOM_NICKNAME": "Xudong", "GROOM_FULLNAME": "Xudong", "GROOM_PARENTS": "Beloved son of Mr. & Mrs. Wang", "GROOM_INSTAGRAM": "xudong_w", "GROOM_IMAGE": "/couple/formal_portrait.jpg", "VENUE_NAME": "The Club International", "VENUE_ADDRESS": "The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)", "VENUE_LAT": "28.5134", "VENUE_LNG": "77.0275", "AKAD_TITLE": "Wedding Ceremony", "AKAD_DAY": "Monday", "AKAD_DATE": "15 February 2027", "AKAD_START": "19:00", "AKAD_END": "22:00", "AKAD_ISO_START": "2027-02-15T19:00:00+05:30", "AKAD_ISO_END": "2027-02-15T22:00:00+05:30", "HERO_IMAGE": "/couple/formal_portrait.jpg", "HERO_CITY": "The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)", "MUSIC_URL": "https://www.bensound.com/bensound-music/bensound-forever.mp3", "RSVP_MAX_GUESTS": "10", "BANK_ACCOUNTS": "[{\"bank\":\"DBS / POSB\",\"number\":\"123-45678-9\",\"name\":\"Chandrika & Xudong\"},{\"bank\":\"Bank Transfer / Zelle\",\"number\":\"chandrika.xudong.wedding@gmail.com\",\"name\":\"Chandrika & Xudong\"}]", "LOVE_STORY": "[{\"date\":\"2021\",\"title\":\"The Serendipitous Meeting\",\"desc\":\"Our paths crossed on a breezy autumn afternoon, sparking an effortless connection filled with laughter, shared values, and endless conversations.\"},{\"date\":\"2023\",\"title\":\"Growing Together\",\"desc\":\"Through journeys near and far, we discovered that true happiness lies in understanding, gentle support, and quiet joy together.\"},{\"date\":\"2025\",\"title\":\"A Lifetime Promise\",\"desc\":\"Under starlight, we promised to walk hand in hand through every season of life, choosing each other with all our hearts.\"} ]", "GALLERY_IMAGES": "[]", "TEXT_SALAM_OPENING": "Together with our families, we warmly invite you", "TEXT_QUOTE_AR_RUM": "\"Two souls with but a single thought, two hearts that beat as one. In love, kindness, and devotion, we begin our new journey together.\"", "TEXT_QUOTE_SOURCE": "A Celebration of Love & Unity", "TEXT_INVITATION": "With immense joy and grateful hearts, we invite you to share in our happiness as we unite in marriage.", "TEXT_CLOSING": "Your blessings, presence, and prayers mean everything to us as we begin this beautiful chapter of our lives.", "TEXT_SALAM_CLOSING": "With warm regards and heartfelt gratitude,", "TEXT_SIGNATURE": "Happily Ever After,", "TEXT_FAMILY": "The Families of Chandrika & Xudong", "TEXT_GIFT_TITLE": "Wedding Blessings", "TEXT_GIFT_DESC": "Your presence and warm wishes are the greatest gift we could ever ask for. For friends and family who have kindly inquired about gifts, contributions toward our new journey together are gratefully appreciated.", "CELEBRATIONS": "[{\"id\":1,\"key\":\"MEHENDI\",\"title\":\"Mehendi Ceremony\",\"subtitle\":\"Adorning hands with henna, music & sweet celebration\",\"dayDate\":\"Sunday, 14 February 2027\",\"time\":\"04:00 PM onwards\",\"venueName\":\"Royal Courtyard, The Club International\",\"venueAddress\":\"The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)\",\"dressCode\":\"Vibrant Mehndi Greens & Pastel Florals\",\"desc\":\"Welcoming our beloved guests as Chandrika adorns bridal henna, accompanied by live folk rhythms, traditional bangles artisan, and gourmet chaat stations.\",\"illustration\":\"🌿\",\"startIso\":\"2027-02-14T16:00:00+05:30\",\"endIso\":\"2027-02-14T20:00:00+05:30\"},{\"id\":2,\"key\":\"HALDI\",\"title\":\"Haldi Ceremony\",\"subtitle\":\"A splash of sunshine, laughter & turmeric blessings\",\"dayDate\":\"Monday, 15 February 2027\",\"time\":\"10:00 AM onwards\",\"venueName\":\"Poolside Pavilion, The Club International\",\"venueAddress\":\"The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)\",\"dressCode\":\"Sunny Yellows, Ochre & Marigold Orange\",\"desc\":\"An auspicious ceremony of turmeric paste blessings for Chandrika & Xudong, accompanied by celebratory dhol beats and a shower of fresh marigold and rose petals.\",\"illustration\":\"🌼\",\"startIso\":\"2027-02-15T10:00:00+05:30\",\"endIso\":\"2027-02-15T13:00:00+05:30\"},{\"id\":3,\"key\":\"WEDDING\",\"title\":\"Wedding Ceremony\",\"subtitle\":\"The auspicious vows of love under the grand mandap\",\"dayDate\":\"Monday, 15 February 2027\",\"time\":\"Baraat: 07:00 PM ÔÇó Ceremony: 08:30 PM\",\"venueName\":\"The Grand Mandap, The Club International\",\"venueAddress\":\"The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)\",\"dressCode\":\"Traditional Banarasi Silks & Regal Sherwanis\",\"desc\":\"Xudong arrives with joyful baraat procession, followed by Chandrika's grand bridal entrance and wedding vows under the grand mandap.\",\"illustration\":\"👑\",\"startIso\":\"2027-02-15T19:00:00+05:30\",\"endIso\":\"2027-02-15T22:00:00+05:30\"}]", "STORY_SLIDES": "[{\"image\":\"/couple/snow_winter.jpg\",\"chapter\":\"Chapter 01\",\"title\":\"The Snowy Trails\",\"subtitle\":\"Where our journey began\",\"caption\":\"Wrapped in winter warmth, shared laughter, and quiet pine trees that witnessed the start of our story.\"},{\"image\":\"/couple/tuktuk_candid.jpg\",\"chapter\":\"Chapter 02\",\"title\":\"Joy & Sweet Laughter\",\"subtitle\":\"Finding magic in simple moments\",\"caption\":\"From fun rickshaw rides to late-night chats, every ordinary day turned into an extraordinary memory.\"},{\"image\":\"/couple/travel_fun.jpg\",\"chapter\":\"Chapter 03\",\"title\":\"Adventures Near & Far\",\"subtitle\":\"Exploring the world together\",\"caption\":\"Hand in hand through sunny skies and new horizons, discovering that home is wherever we are together.\"},{\"image\":\"/couple/proposal_story.jpg\",\"chapter\":\"Chapter 04\",\"title\":\"Under Tropical Stars\",\"subtitle\":\"The proposal on the bridge\",\"caption\":\"A knee on the wooden bridge, a box opened under the palms, and a question straight from the heart.\"},{\"image\":\"/couple/ring_reveal.jpg\",\"chapter\":\"Chapter 05\",\"title\":\"She Said YES!\",\"subtitle\":\"A lifetime promise begins\",\"caption\":\"With tears of pure happiness, glowing lanterns, and full hearts ready to spend forever as one.\"},{\"image\":\"/couple/formal_portrait.jpg\",\"chapter\":\"Chapter 06\",\"title\":\"Stepping Into Forever\",\"subtitle\":\"Under the Holy Mandap\",\"caption\":\"Chandrika & Xudong warmly welcome you to celebrate their wedding nuptials on February 14 & 15, 2027 in Gurugram.\"}]", "PLAYLIST_TRACKS": "[{\"id\":\"track-1\",\"title\":\"Kudmayi ÔÇó Royal Symphony\",\"shortLabel\":\"Kudmayi ÔÇó Royal Symphony\",\"artist\":\"Shahid Mallya ÔÇó Traditional Sitar\",\"poster\":\"/couple/formal_portrait.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#D4AF37\",\"tag\":\"Formal Portrait\"},{\"id\":\"track-2\",\"title\":\"Din Shagna Da ÔÇó Bridal Walk\",\"shortLabel\":\"Din Shagna Da ÔÇó Bridal Walk\",\"artist\":\"Jasleen Royal ÔÇó Shenai Melody\",\"poster\":\"/couple/proposal_story.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#8C1D24\",\"tag\":\"The Proposal\"},{\"id\":\"track-3\",\"title\":\"Kesariya ÔÇó Sacred Promise\",\"shortLabel\":\"Kesariya ÔÇó Sacred Promise\",\"artist\":\"Arijit Singh ÔÇó Flute & Acoustic\",\"poster\":\"/couple/ring_reveal.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#B38E38\",\"tag\":\"Ring Reveal\"},{\"id\":\"track-4\",\"title\":\"Mast Magan ÔÇó Wanderlust\",\"shortLabel\":\"Mast Magan ÔÇó Wanderlust\",\"artist\":\"Arijit Singh ÔÇó Rhythmic Tabla\",\"poster\":\"/couple/travel_fun.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#D9822B\",\"tag\":\"Travel Memories\"},{\"id\":\"track-5\",\"title\":\"Tum Se Hi ÔÇó Snowy Pines\",\"shortLabel\":\"Tum Se Hi ÔÇó Snowy Pines\",\"artist\":\"Mohit Chauhan ÔÇó Serene Chords\",\"poster\":\"/couple/snow_winter.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#3B82F6\",\"tag\":\"Winter Trails\"},{\"id\":\"track-6\",\"title\":\"Gallan Goodiyaan ÔÇó Street Joy\",\"shortLabel\":\"Gallan Goodiyaan ÔÇó Street Joy\",\"artist\":\"Shankar Mahadevan ÔÇó Dhol Folk\",\"poster\":\"/couple/tuktuk_candid.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#E11D48\",\"tag\":\"TukTuk Candid\"}]"}
+{"ADMIN_NOTIFY_EMAIL": "adi2002rawat@gmail.com, rawatchandrika05@gmail.com", "BRIDE_NICKNAME": "Chandrika", "BRIDE_FULLNAME": "Chandrika", "BRIDE_PARENTS": "Beloved daughter of Mr. & Mrs. Sharma", "BRIDE_INSTAGRAM": "chandrika_c", "BRIDE_IMAGE": "/couple/formal_portrait.jpg", "GROOM_NICKNAME": "Xudong", "GROOM_FULLNAME": "Xudong", "GROOM_PARENTS": "Beloved son of Mr. & Mrs. Wang", "GROOM_INSTAGRAM": "xudong_w", "GROOM_IMAGE": "/couple/formal_portrait.jpg", "VENUE_NAME": "The Club International", "VENUE_ADDRESS": "The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)", "VENUE_LAT": "28.5134", "VENUE_LNG": "77.0275", "AKAD_TITLE": "Wedding Ceremony", "AKAD_DAY": "Monday", "AKAD_DATE": "15 February 2027", "AKAD_START": "19:00", "AKAD_END": "22:00", "AKAD_ISO_START": "2027-02-15T19:00:00+05:30", "AKAD_ISO_END": "2027-02-15T22:00:00+05:30", "HERO_IMAGE": "/couple/formal_portrait.jpg", "HERO_CITY": "The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)", "MUSIC_URL": "https://www.bensound.com/bensound-music/bensound-forever.mp3", "RSVP_MAX_GUESTS": "10", "BANK_ACCOUNTS": "[{\"bank\":\"DBS / POSB\",\"number\":\"123-45678-9\",\"name\":\"Chandrika & Xudong\"},{\"bank\":\"Bank Transfer / Zelle\",\"number\":\"chandrika.xudong.wedding@gmail.com\",\"name\":\"Chandrika & Xudong\"}]", "LOVE_STORY": "[{\"date\":\"2021\",\"title\":\"The Serendipitous Meeting\",\"desc\":\"Our paths crossed on a breezy autumn afternoon, sparking an effortless connection filled with laughter, shared values, and endless conversations.\"},{\"date\":\"2023\",\"title\":\"Growing Together\",\"desc\":\"Through journeys near and far, we discovered that true happiness lies in understanding, gentle support, and quiet joy together.\"},{\"date\":\"2025\",\"title\":\"A Lifetime Promise\",\"desc\":\"Under starlight, we promised to walk hand in hand through every season of life, choosing each other with all our hearts.\"} ]", "GALLERY_IMAGES": "[]", "TEXT_SALAM_OPENING": "Together with our families, we warmly invite you", "TEXT_QUOTE_AR_RUM": "\"Two souls with but a single thought, two hearts that beat as one. In love, kindness, and devotion, we begin our new journey together.\"", "TEXT_QUOTE_SOURCE": "A Celebration of Love & Unity", "TEXT_INVITATION": "With immense joy and grateful hearts, we invite you to share in our happiness as we unite in marriage.", "TEXT_CLOSING": "Your blessings, presence, and prayers mean everything to us as we begin this beautiful chapter of our lives.", "TEXT_SALAM_CLOSING": "With warm regards and heartfelt gratitude,", "TEXT_SIGNATURE": "Happily Ever After,", "TEXT_FAMILY": "The Families of Chandrika & Xudong", "TEXT_GIFT_TITLE": "Wedding Blessings", "TEXT_GIFT_DESC": "Your presence and warm wishes are the greatest gift we could ever ask for. For friends and family who have kindly inquired about gifts, contributions toward our new journey together are gratefully appreciated.", "CELEBRATIONS": "[{\"id\":1,\"key\":\"MEHENDI\",\"title\":\"Mehendi Ceremony\",\"subtitle\":\"Adorning hands with henna, music & sweet celebration\",\"dayDate\":\"Sunday, 14 February 2027\",\"time\":\"04:00 PM onwards\",\"venueName\":\"Royal Courtyard, The Club International\",\"venueAddress\":\"The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)\",\"dressCode\":\"Vibrant Mehndi Greens & Pastel Florals\",\"desc\":\"Welcoming our beloved guests as Chandrika adorns bridal henna, accompanied by live folk rhythms, traditional bangles artisan, and gourmet chaat stations.\",\"illustration\":\"🌿\",\"startIso\":\"2027-02-14T16:00:00+05:30\",\"endIso\":\"2027-02-14T20:00:00+05:30\"},{\"id\":2,\"key\":\"HALDI\",\"title\":\"Haldi Ceremony\",\"subtitle\":\"A splash of sunshine, laughter & turmeric blessings\",\"dayDate\":\"Monday, 15 February 2027\",\"time\":\"10:00 AM onwards\",\"venueName\":\"Poolside Pavilion, The Club International\",\"venueAddress\":\"The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)\",\"dressCode\":\"Sunny Yellows, Ochre & Marigold Orange\",\"desc\":\"An auspicious ceremony of turmeric paste blessings for Chandrika & Xudong, accompanied by celebratory dhol beats and a shower of fresh marigold and rose petals.\",\"illustration\":\"🌼\",\"startIso\":\"2027-02-15T10:00:00+05:30\",\"endIso\":\"2027-02-15T13:00:00+05:30\"},{\"id\":3,\"key\":\"WEDDING\",\"title\":\"Wedding Ceremony\",\"subtitle\":\"The auspicious vows of love under the grand mandap\",\"dayDate\":\"Monday, 15 February 2027\",\"time\":\"Baraat: 07:00 PM ÔÇó Ceremony: 08:30 PM\",\"venueName\":\"The Grand Mandap, The Club International\",\"venueAddress\":\"The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)\",\"dressCode\":\"Traditional Banarasi Silks & Regal Sherwanis\",\"desc\":\"Xudong arrives with joyful baraat procession, followed by Chandrika's grand bridal entrance and wedding vows under the grand mandap.\",\"illustration\":\"👑\",\"startIso\":\"2027-02-15T19:00:00+05:30\",\"endIso\":\"2027-02-15T22:00:00+05:30\"}]", "STORY_SLIDES": "[{\"image\":\"/couple/snow_winter.jpg\",\"chapter\":\"Chapter 01\",\"title\":\"The Snowy Trails\",\"subtitle\":\"Where our journey began\",\"caption\":\"Wrapped in winter warmth, shared laughter, and quiet pine trees that witnessed the start of our story.\"},{\"image\":\"/couple/tuktuk_candid.jpg\",\"chapter\":\"Chapter 02\",\"title\":\"Joy & Sweet Laughter\",\"subtitle\":\"Finding magic in simple moments\",\"caption\":\"From fun rickshaw rides to late-night chats, every ordinary day turned into an extraordinary memory.\"},{\"image\":\"/couple/travel_fun.jpg\",\"chapter\":\"Chapter 03\",\"title\":\"Adventures Near & Far\",\"subtitle\":\"Exploring the world together\",\"caption\":\"Hand in hand through sunny skies and new horizons, discovering that home is wherever we are together.\"},{\"image\":\"/couple/proposal_story.jpg\",\"chapter\":\"Chapter 04\",\"title\":\"Under Tropical Stars\",\"subtitle\":\"The proposal on the bridge\",\"caption\":\"A knee on the wooden bridge, a box opened under the palms, and a question straight from the heart.\"},{\"image\":\"/couple/ring_reveal.jpg\",\"chapter\":\"Chapter 05\",\"title\":\"She Said YES!\",\"subtitle\":\"A lifetime promise begins\",\"caption\":\"With tears of pure happiness, glowing lanterns, and full hearts ready to spend forever as one.\"},{\"image\":\"/couple/formal_portrait.jpg\",\"chapter\":\"Chapter 06\",\"title\":\"Stepping Into Forever\",\"subtitle\":\"Under the Holy Mandap\",\"caption\":\"Chandrika & Xudong warmly welcome you to celebrate their wedding nuptials on February 14 & 15, 2027 in Gurugram.\"}]", "PLAYLIST_TRACKS": "[{\"id\":\"track-1\",\"title\":\"Kudmayi ÔÇó Royal Symphony\",\"shortLabel\":\"Kudmayi ÔÇó Royal Symphony\",\"artist\":\"Shahid Mallya ÔÇó Traditional Sitar\",\"poster\":\"/couple/formal_portrait.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#D4AF37\",\"tag\":\"Formal Portrait\"},{\"id\":\"track-2\",\"title\":\"Din Shagna Da ÔÇó Bridal Walk\",\"shortLabel\":\"Din Shagna Da ÔÇó Bridal Walk\",\"artist\":\"Jasleen Royal ÔÇó Shenai Melody\",\"poster\":\"/couple/proposal_story.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#8C1D24\",\"tag\":\"The Proposal\"},{\"id\":\"track-3\",\"title\":\"Kesariya ÔÇó Sacred Promise\",\"shortLabel\":\"Kesariya ÔÇó Sacred Promise\",\"artist\":\"Arijit Singh ÔÇó Flute & Acoustic\",\"poster\":\"/couple/ring_reveal.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#B38E38\",\"tag\":\"Ring Reveal\"},{\"id\":\"track-4\",\"title\":\"Mast Magan ÔÇó Wanderlust\",\"shortLabel\":\"Mast Magan ÔÇó Wanderlust\",\"artist\":\"Arijit Singh ÔÇó Rhythmic Tabla\",\"poster\":\"/couple/travel_fun.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#D9822B\",\"tag\":\"Travel Memories\"},{\"id\":\"track-5\",\"title\":\"Tum Se Hi ÔÇó Snowy Pines\",\"shortLabel\":\"Tum Se Hi ÔÇó Snowy Pines\",\"artist\":\"Mohit Chauhan ÔÇó Serene Chords\",\"poster\":\"/couple/snow_winter.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#3B82F6\",\"tag\":\"Winter Trails\"},{\"id\":\"track-6\",\"title\":\"Gallan Goodiyaan ÔÇó Street Joy\",\"shortLabel\":\"Gallan Goodiyaan ÔÇó Street Joy\",\"artist\":\"Shankar Mahadevan ÔÇó Dhol Folk\",\"poster\":\"/couple/tuktuk_candid.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#E11D48\",\"tag\":\"TukTuk Candid\"}]"}
 SEEDJSON;
     $seeds = json_decode($seedJson, true);
     if (is_array($seeds)) {
@@ -450,26 +457,117 @@ function sendWeddingEmailHtml($to, $subject, $htmlBody, $pdo = null, $overrideCf
     return [false, 'php_mail_failed', $detail];
 }
 
-function sendWeddingNotificationEmail($subject, $bodyText, $pdo = null, $toOverride = null) {
-    $to = $toOverride ?: 'rsvp@chandrikawedsxudong.com';
+function getRsvpHmacSecret($pdo) {
+    try {
+        $st = $pdo->prepare("SELECT config_value FROM config WHERE config_key = 'RSVP_HMAC_SECRET'");
+        $st->execute();
+        $sec = trim((string)$st->fetchColumn());
+        if (!empty($sec)) return $sec;
+        $sec = bin2hex(random_bytes(24));
+        $pdo->prepare("INSERT INTO config (config_key, config_value) VALUES ('RSVP_HMAC_SECRET', ?) ON DUPLICATE KEY UPDATE config_value = config_value")->execute([$sec]);
+        return $sec;
+    } catch (Exception $e) {
+        return hash('sha256', __FILE__ . 'chandrika_xudong_wedding_secret');
+    }
+}
+
+function makeRsvpQuickSig($id, $token, $pdo) {
+    $secret = getRsvpHmacSecret($pdo);
+    return hash_hmac('sha256', intval($id) . '|' . trim((string)$token), $secret);
+}
+
+function parseEmailList($rawStr) {
+    $parts = preg_split('/[\s,;]+/', (string)$rawStr);
+    $valid = [];
+    foreach ($parts as $p) {
+        $e = strtolower(trim($p));
+        if (!empty($e) && filter_var($e, FILTER_VALIDATE_EMAIL) && !in_array($e, $valid)) {
+            $valid[] = $e;
+        }
+    }
+    return $valid;
+}
+
+function sendWeddingNotificationEmail($subject, $bodyText, $pdo = null, $toOverride = null, $htmlOverride = null) {
+    $rawRecipients = $toOverride ?: 'adi2002rawat@gmail.com, rawatchandrika05@gmail.com';
     if ($pdo && !$toOverride) {
         try {
             $st = $pdo->prepare("SELECT config_value FROM config WHERE config_key = 'ADMIN_NOTIFY_EMAIL'");
             $st->execute();
             $adm = trim((string)$st->fetchColumn());
-            if (!empty($adm)) $to = $adm;
+            if (!empty($adm)) $rawRecipients = $adm;
         } catch (Exception $e) {}
     }
 
-    $html = '<!DOCTYPE html><html><body style="font-family: Arial, sans-serif; background-color: #FAF6EF; padding: 20px;">';
-    $html .= '<div style="max-width: 600px; margin: auto; background: #ffffff; border-radius: 12px; border: 1px solid #D4AF37; padding: 24px;">';
-    $html .= '<h2 style="color: #8C1D24; margin-top: 0;">' . htmlspecialchars($subject) . '</h2>';
-    $html .= '<div style="color: #333333; line-height: 1.6; font-size: 15px;">' . nl2br(htmlspecialchars($bodyText)) . '</div>';
-    $html .= '<hr style="border: none; border-top: 1px solid #EBDDCF; margin: 20px 0;">';
-    $html .= '<p style="color: #8C6B1C; font-size: 12px; margin-bottom: 0;">Chandrika &amp; Xudong Wedding &bull; chandrikawedsxudong.com</p>';
-    $html .= '</div></body></html>';
+    $recipients = parseEmailList($rawRecipients);
+    if (empty($recipients)) {
+        $recipients = ['adi2002rawat@gmail.com', 'rawatchandrika05@gmail.com'];
+    }
 
-    return sendWeddingEmailHtml($to, $subject, $html, $pdo);
+    if ($htmlOverride !== null) {
+        $html = $htmlOverride;
+    } else {
+        $html = '<!DOCTYPE html><html><body style="font-family: Arial, sans-serif; background-color: #FAF6EF; padding: 20px;">';
+        $html .= '<div style="max-width: 600px; margin: auto; background: #ffffff; border-radius: 12px; border: 1px solid #D4AF37; padding: 24px;">';
+        $html .= '<h2 style="color: #8C1D24; margin-top: 0;">' . htmlspecialchars($subject) . '</h2>';
+        $html .= '<div style="color: #333333; line-height: 1.6; font-size: 15px;">' . nl2br(htmlspecialchars($bodyText)) . '</div>';
+        $html .= '<hr style="border: none; border-top: 1px solid #EBDDCF; margin: 20px 0;">';
+        $html .= '<p style="color: #8C6B1C; font-size: 12px; margin-bottom: 0;">Chandrika &amp; Xudong Wedding &bull; chandrikawedsxudong.com</p>';
+        $html .= '</div></body></html>';
+    }
+
+    $anyOk = false;
+    $lastMethod = '';
+    $lastErr = '';
+    foreach ($recipients as $rcpt) {
+        list($ok, $methodUsed, $err) = sendWeddingEmailHtml($rcpt, $subject, $html, $pdo);
+        if ($ok) $anyOk = true;
+        $lastMethod = $methodUsed;
+        if ($err) $lastErr = $err;
+    }
+    return [$anyOk, $lastMethod, $lastErr, $recipients];
+}
+
+function buildAdminRsvpAlertEmailHtml($id, $guestName, $email, $phone, $guestCount, $reqEvents, $message, $siteBaseUrl, $sig) {
+    $dayMap = [
+        'MEHENDI' => '🌿 Mehendi (Sun, 14 Feb • 4:00 PM onwards)',
+        'HALDI'   => '🌼 Haldi (Mon, 15 Feb • 9:00 AM onwards)',
+        'WEDDING' => '👑 Wedding (Mon, 15 Feb • 3:00 PM – 10:00 PM)',
+    ];
+    $reqList = '';
+    foreach ($reqEvents as $ev) {
+        $k = strtoupper(trim($ev));
+        $label = $dayMap[$k] ?? $k;
+        $reqList .= '<li style="margin:4px 0;color:#231C18;font-size:14px;">' . htmlspecialchars($label) . '</li>';
+    }
+
+    $base = rtrim($siteBaseUrl, '/');
+    $acceptUrl = $base . '/api/rsvp/' . intval($id) . '/quick-decide?mode=APPROVE&sig=' . urlencode($sig);
+    $declineUrl = $base . '/api/rsvp/' . intval($id) . '/quick-decide?mode=DECLINE&sig=' . urlencode($sig);
+    $adminUrl = $base . '/admin';
+
+    return '<!DOCTYPE html><html><body style="margin:0;padding:20px;background-color:#FAF5EB;font-family:Georgia,serif;">'
+        . '<div style="max-width:600px;margin:0 auto;background:#FFFDF9;border:2px solid #D4AF37;border-radius:18px;overflow:hidden;">'
+        . '<div style="background:linear-gradient(135deg,#8C1D24,#5E0A10);padding:22px 24px;text-align:center;color:#FFFDF9;">'
+        . '<p style="margin:0 0 4px 0;font-family:Arial,sans-serif;font-size:10px;letter-spacing:2.5px;text-transform:uppercase;color:#FDE68A;">NEW RSVP REQUEST AWAITING CONFIRMATION</p>'
+        . '<h1 style="margin:0;font-size:26px;font-weight:normal;font-style:italic;color:#FFFFFF;">Chandrika &amp; Xudong</h1>'
+        . '</div>'
+        . '<div style="padding:24px;color:#231C18;font-family:Arial,sans-serif;line-height:1.6;">'
+        . '<p style="margin:0 0 14px 0;font-size:15px;">A new guest has submitted an RSVP request and is waiting for your approval:</p>'
+        . '<table style="width:100%;border-collapse:collapse;background:#FAF5EB;border:1px solid #EBDDCF;border-radius:10px;margin-bottom:16px;font-size:14px;">'
+        . '<tr><td style="padding:8px 14px;border-bottom:1px solid #EBDDCF;color:#8C6B1C;font-weight:bold;width:130px;">Guest Name</td><td style="padding:8px 14px;border-bottom:1px solid #EBDDCF;"><strong>' . htmlspecialchars($guestName) . '</strong> (' . intval($guestCount) . ' Guests)</td></tr>'
+        . '<tr><td style="padding:8px 14px;border-bottom:1px solid #EBDDCF;color:#8C6B1C;font-weight:bold;">Email</td><td style="padding:8px 14px;border-bottom:1px solid #EBDDCF;">' . htmlspecialchars($email) . '</td></tr>'
+        . '<tr><td style="padding:8px 14px;border-bottom:1px solid #EBDDCF;color:#8C6B1C;font-weight:bold;">Phone</td><td style="padding:8px 14px;border-bottom:1px solid #EBDDCF;">' . htmlspecialchars($phone ?: 'Not provided') . '</td></tr>'
+        . '<tr><td style="padding:8px 14px;vertical-align:top;color:#8C6B1C;font-weight:bold;">Requested Days</td><td style="padding:8px 14px;"><ul style="margin:0;padding-left:18px;">' . $reqList . '</ul></td></tr>'
+        . ($message ? '<tr><td style="padding:8px 14px;border-top:1px solid #EBDDCF;color:#8C6B1C;font-weight:bold;">Message</td><td style="padding:8px 14px;border-top:1px solid #EBDDCF;font-style:italic;">"' . htmlspecialchars($message) . '"</td></tr>' : '')
+        . '</table>'
+        . '<p style="font-size:13px;color:#5A4D43;margin:0 0 14px 0;text-align:center;">Tap below to review days, confirm/reject, and automatically notify <strong>' . htmlspecialchars($email) . '</strong>:</p>'
+        . '<div style="text-align:center;margin:18px 0;">'
+        . '<a href="' . htmlspecialchars($acceptUrl) . '" style="display:inline-block;background:#059669;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:bold;padding:12px 22px;border-radius:10px;margin:4px;">✓ Review &amp; Accept Invite</a>'
+        . '<a href="' . htmlspecialchars($declineUrl) . '" style="display:inline-block;background:#FFF1F2;color:#BE123C;border:1px solid #FECDD3;text-decoration:none;font-size:13px;font-weight:bold;padding:11px 18px;border-radius:10px;margin:4px;">✕ Decline</a>'
+        . '</div>'
+        . '<p style="text-align:center;margin:14px 0 0 0;font-size:12px;"><a href="' . htmlspecialchars($adminUrl) . '" style="color:#8C1D24;font-weight:bold;">Open Full Admin Portal</a></p>'
+        . '</div></div></body></html>';
 }
 
 function buildGuestInvitationEmailHtml($guestName, $approvedEvents, $passUrl, $isApproval = true) {
@@ -622,10 +720,10 @@ if ($route === 'test-email' && $method === 'POST') {
         exit;
     }
     $body = getJsonInput();
-    $to = trim($body['to'] ?? '');
-    if (empty($to) || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+    $recipients = parseEmailList($body['to'] ?? '');
+    if (empty($recipients)) {
         http_response_code(400);
-        echo json_encode(['success' => false, 'error' => 'Please enter a valid recipient email address for the test.']);
+        echo json_encode(['success' => false, 'error' => 'Please enter at least one valid email address for the test.']);
         exit;
     }
     $override = [
@@ -636,9 +734,22 @@ if ($route === 'test-email' && $method === 'POST') {
         'SMTP_FROM_EMAIL' => $body['SMTP_FROM_EMAIL'] ?? '',
     ];
     $siteBaseUrl = ($isHttps ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'chandrikawedsxudong.com');
-    $html = buildGuestInvitationEmailHtml('Test Guest', ['MEHENDI', 'HALDI', 'WEDDING'], $siteBaseUrl, true);
-    list($ok, $methodUsed, $err) = sendWeddingEmailHtml($to, 'Test Email: Chandrika & Xudong Wedding Portal', $html, $pdo, $override);
-    echo json_encode(['success' => $ok, 'method' => $methodUsed, 'error' => $err, 'to' => $to]);
+    $html = buildGuestInvitationEmailHtml('Host Test Check', ['MEHENDI', 'HALDI', 'WEDDING'], $siteBaseUrl, true);
+    $sentList = [];
+    $lastMethod = '';
+    $lastErr = '';
+    foreach ($recipients as $rcpt) {
+        list($ok, $methodUsed, $err) = sendWeddingEmailHtml($rcpt, 'Test Email: Chandrika & Xudong Wedding Portal', $html, $pdo, $override);
+        if ($ok) $sentList[] = $rcpt;
+        $lastMethod = $methodUsed;
+        if ($err) $lastErr = $err;
+    }
+    echo json_encode([
+        'success' => count($sentList) === count($recipients),
+        'method' => $lastMethod,
+        'error' => $lastErr,
+        'to' => implode(', ', $recipients)
+    ]);
     exit;
 }
 
@@ -887,20 +998,17 @@ if ($route === 'rsvp/request' && $method === 'POST') {
         $id = $pdo->lastInsertId();
     }
 
-    // Notify Admin via Email & Telegram
+    // Notify All Admin Hosts via Email (1-tap Approve/Decline buttons) & Telegram
     $siteBaseUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'chandrikawedsxudong.com');
     $evLabelStr = implode(', ', $reqEvents);
-    sendWeddingNotificationEmail(
-        "New RSVP Approval Request: $guestName ($guestCount Guests)",
-        "A wedding guest has requested RSVP confirmation and is awaiting your approval:\n\n"
-        . "Guest Name: $guestName\n"
-        . "Email: $email\n"
-        . "Phone: " . ($phone ?: 'Not provided') . "\n"
-        . "Guests (Pax): $guestCount\n"
-        . "Requested Celebrations: $evLabelStr\n"
-        . ($message ? "Message: $message\n" : "")
-        . "\nReview & Accept in Admin Portal:\n$siteBaseUrl/admin",
-        $pdo
+    $sig = makeRsvpQuickSig($id, $token, $pdo);
+    $adminAlertHtml = buildAdminRsvpAlertEmailHtml($id, $guestName, $email, $phone, $guestCount, $reqEvents, $message, $siteBaseUrl, $sig);
+    list($admOk, $admMethod, $admErr, $admList) = sendWeddingNotificationEmail(
+        "New RSVP Request: $guestName ($guestCount Guests)",
+        "Guest: $guestName ($email) requested $evLabelStr. Review: $siteBaseUrl/admin",
+        $pdo,
+        null,
+        $adminAlertHtml
     );
     sendTelegramNotification("💌 New RSVP Request!\nGuest: $guestName ($guestCount Pax)\nEmail: $email\nDays: $evLabelStr\nOpen Admin to accept: $siteBaseUrl/admin", $pdo);
 
@@ -914,6 +1022,8 @@ if ($route === 'rsvp/request' && $method === 'POST') {
         'guest_count' => $guestCount,
         'requested_events' => $reqEvents,
         'approval_status' => 'PENDING_APPROVAL',
+        'adminNotified' => $admOk,
+        'adminNotifyRecipients' => $admList,
         'created_at' => $createdAt
     ]);
     exit;
@@ -979,21 +1089,9 @@ if ($route === 'rsvp/lookup' && $method === 'GET') {
     exit;
 }
 
-// --- ADMIN RSVP APPROVAL DECISION + AUTO-EMAIL GUEST (POST /api/rsvp/{id}/decision) ---
-if (preg_match('/^rsvp\/(\d+)\/decision$/', $route, $m) && $method === 'POST') {
-    header('Content-Type: application/json');
-    if (!isAdmin()) {
-        http_response_code(401);
-        echo json_encode(['success' => false, 'error' => 'Unauthorized']);
-        exit;
-    }
-
-    $id = intval($m[1]);
-    $body = getJsonInput();
-    $decision = strtoupper(trim($body['decision'] ?? 'APPROVED'));
-    if ($decision !== 'DECLINED') $decision = 'APPROVED';
-
-    $approvedEvents = $body['approvedEvents'] ?? ['MEHENDI', 'HALDI', 'WEDDING'];
+function processRsvpDecision($pdo, $id, $decision, $approvedEvents, $siteBaseUrl) {
+    $id = intval($id);
+    $decision = strtoupper(trim((string)$decision)) === 'DECLINED' ? 'DECLINED' : 'APPROVED';
     if (!is_array($approvedEvents) || empty($approvedEvents)) {
         $approvedEvents = ['WEDDING'];
     }
@@ -1005,9 +1103,7 @@ if (preg_match('/^rsvp\/(\d+)\/decision$/', $route, $m) && $method === 'POST') {
     $fetch->execute([$id]);
     $rsvpRow = $fetch->fetch();
     if (!$rsvpRow) {
-        http_response_code(404);
-        echo json_encode(['success' => false, 'error' => 'RSVP request not found']);
-        exit;
+        return ['notFound' => true];
     }
 
     $token = !empty($rsvpRow['token']) ? $rsvpRow['token'] : generateGuestToken($pdo);
@@ -1021,7 +1117,6 @@ if (preg_match('/^rsvp\/(\d+)\/decision$/', $route, $m) && $method === 'POST') {
         $id
     ]);
 
-    // Sync into guest_invitations so guest has an active personal /rsvp/{token} pass showing only accepted days!
     $vipCheck = $pdo->prepare("SELECT id FROM guest_invitations WHERE token = ?");
     $vipCheck->execute([$token]);
     $vipId = $vipCheck->fetchColumn();
@@ -1039,7 +1134,6 @@ if (preg_match('/^rsvp\/(\d+)\/decision$/', $route, $m) && $method === 'POST') {
     $emailError = '';
     $guestEmail = trim($rsvpRow['email'] ?? '');
     if ($decision === 'APPROVED' && !empty($guestEmail) && filter_var($guestEmail, FILTER_VALIDATE_EMAIL)) {
-        $siteBaseUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'chandrikawedsxudong.com');
         $passUrl = rtrim($siteBaseUrl, '/') . '/rsvp/' . $token;
         $html = buildGuestInvitationEmailHtml($rsvpRow['guest_name'], $approvedEvents, $passUrl, true);
         list($emailSent, $emailMethod, $emailError) = sendWeddingEmailHtml(
@@ -1050,9 +1144,11 @@ if (preg_match('/^rsvp\/(\d+)\/decision$/', $route, $m) && $method === 'POST') {
         );
     }
 
-    echo json_encode([
+    return [
+        'notFound' => false,
         'success' => true,
         'id' => $id,
+        'guest_name' => $rsvpRow['guest_name'],
         'approval_status' => $decision,
         'approved_events' => $approvedEvents,
         'token' => $token,
@@ -1060,7 +1156,120 @@ if (preg_match('/^rsvp\/(\d+)\/decision$/', $route, $m) && $method === 'POST') {
         'emailMethod' => $emailMethod,
         'emailError' => $emailError,
         'emailRecipient' => $guestEmail
-    ]);
+    ];
+}
+
+// --- ONE-TAP EMAIL QUICK REVIEW PAGE (GET / POST /api/rsvp/{id}/quick-decide?sig=...) ---
+if (preg_match('/^rsvp\/(\d+)\/quick-decide$/', $route, $m)) {
+    $id = intval($m[1]);
+    $sig = trim($_GET['sig'] ?? ($_POST['sig'] ?? ''));
+    $mode = strtoupper(trim($_GET['mode'] ?? 'APPROVE'));
+
+    $fetch = $pdo->prepare("SELECT * FROM rsvps WHERE id = ?");
+    $fetch->execute([$id]);
+    $rsvpRow = $fetch->fetch();
+    if (!$rsvpRow || empty($sig) || !hash_equals(makeRsvpQuickSig($id, $rsvpRow['token'] ?? '', $pdo), $sig)) {
+        http_response_code(403);
+        header('Content-Type: text/html; charset=UTF-8');
+        echo '<!DOCTYPE html><html><body style="font-family:Georgia,serif;background:#FAF5EB;padding:30px;text-align:center;color:#231C18;">'
+            . '<div style="max-width:460px;margin:40px auto;background:#fff;border:1px solid #D4AF37;border-radius:16px;padding:28px;">'
+            . '<h2 style="color:#8C1D24;">Invalid or Expired Link</h2>'
+            . '<p style="font-family:Arial,sans-serif;font-size:14px;color:#5A4D43;">Please open the Admin Portal directly to review this RSVP request.</p>'
+            . '<a href="/admin" style="display:inline-block;margin-top:12px;background:#8C1D24;color:#fff;padding:10px 22px;border-radius:999px;text-decoration:none;font-family:Arial,sans-serif;font-size:13px;font-weight:bold;">Open Admin Portal</a>'
+            . '</div></body></html>';
+        exit;
+    }
+
+    header('Content-Type: text/html; charset=UTF-8');
+    $siteBaseUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'chandrikawedsxudong.com');
+
+    if ($method === 'POST') {
+        $decision = strtoupper(trim($_POST['decision'] ?? 'APPROVED')) === 'DECLINED' ? 'DECLINED' : 'APPROVED';
+        $chosenEvents = isset($_POST['events']) && is_array($_POST['events']) ? $_POST['events'] : ['WEDDING'];
+        $res = processRsvpDecision($pdo, $id, $decision, $chosenEvents, $siteBaseUrl);
+
+        $badgeColor = $decision === 'APPROVED' ? '#059669' : '#BE123C';
+        $title = $decision === 'APPROVED' ? 'Invitation Accepted!' : 'Request Declined';
+        $msgHtml = '';
+        if ($decision === 'APPROVED') {
+            if ($res['emailSent']) {
+                $msgHtml = '<p style="color:#065F46;background:#ECFDF5;border:1px solid #A7F3D0;padding:12px;border-radius:10px;">Confirmation email sent to <strong>' . htmlspecialchars($res['emailRecipient']) . '</strong> for: ' . htmlspecialchars(implode(', ', $res['approved_events'])) . '</p>';
+            } else {
+                $msgHtml = '<p style="color:#9F1239;background:#FFF1F2;border:1px solid #FECDD3;padding:12px;border-radius:10px;">Approved in portal, but email failed: ' . htmlspecialchars($res['emailError'] ?: 'Configure SMTP in Wedding Details.') . '</p>';
+            }
+        } else {
+            $msgHtml = '<p style="color:#5A4D43;">Marked as declined in the Admin Portal.</p>';
+        }
+
+        echo '<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>'
+            . '<body style="font-family:Arial,sans-serif;background:#FAF5EB;padding:20px;margin:0;color:#231C18;">'
+            . '<div style="max-width:480px;margin:30px auto;background:#FFFDF9;border:2px solid #D4AF37;border-radius:20px;overflow:hidden;box-shadow:0 12px 35px rgba(140,107,28,0.12);">'
+            . '<div style="background:' . $badgeColor . ';color:#fff;padding:20px;text-align:center;">'
+            . '<h1 style="margin:0;font-size:22px;font-family:Georgia,serif;">' . $title . '</h1>'
+            . '</div>'
+            . '<div style="padding:24px;text-align:center;line-height:1.6;">'
+            . '<p style="font-size:16px;margin-top:0;"><strong>' . htmlspecialchars($rsvpRow['guest_name']) . '</strong></p>'
+            . $msgHtml
+            . '<a href="/admin" style="display:inline-block;margin-top:16px;background:#8C1D24;color:#fff;padding:12px 24px;border-radius:999px;text-decoration:none;font-size:13px;font-weight:bold;">Open Admin Portal</a>'
+            . '</div></div></body></html>';
+        exit;
+    }
+
+    $reqEvs = json_decode($rsvpRow['requested_events'] ?? '[]', true);
+    if (!is_array($reqEvs) || empty($reqEvs)) $reqEvs = ['MEHENDI', 'HALDI', 'WEDDING'];
+    $reqEvs = array_map('strtoupper', $reqEvs);
+
+    $checksHtml = '';
+    foreach (['MEHENDI' => '🌿 Mehendi (14 Feb • 4:00 PM)', 'HALDI' => '🌼 Haldi (15 Feb • 9:00 AM)', 'WEDDING' => '👑 Wedding (15 Feb • 3:00 PM – 10:00 PM)'] as $k => $label) {
+        $checked = in_array($k, $reqEvs) ? 'checked' : '';
+        $checksHtml .= '<label style="display:flex;align-items:center;gap:10px;padding:10px 12px;margin:6px 0;background:#FAF5EB;border:1px solid #EBDDCF;border-radius:10px;font-size:14px;cursor:pointer;">'
+            . '<input type="checkbox" name="events[]" value="' . $k . '" ' . $checked . ' style="width:18px;height:18px;accent-color:#8C1D24;">'
+            . '<span>' . $label . '</span></label>';
+    }
+
+    echo '<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>'
+        . '<body style="font-family:Arial,sans-serif;background:#FAF5EB;padding:16px;margin:0;color:#231C18;">'
+        . '<div style="max-width:480px;margin:20px auto;background:#FFFDF9;border:2px solid #D4AF37;border-radius:20px;overflow:hidden;box-shadow:0 12px 35px rgba(140,107,28,0.12);">'
+        . '<div style="background:linear-gradient(135deg,#8C1D24,#5E0A10);color:#fff;padding:20px;text-align:center;">'
+        . '<p style="margin:0 0 4px 0;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#FDE68A;">QUICK HOST APPROVAL</p>'
+        . '<h1 style="margin:0;font-size:24px;font-family:Georgia,serif;font-style:italic;">Chandrika &amp; Xudong</h1>'
+        . '</div>'
+        . '<form method="POST" style="padding:22px;">'
+        . '<input type="hidden" name="sig" value="' . htmlspecialchars($sig) . '">'
+        . '<p style="margin:0 0 4px 0;font-size:18px;font-weight:bold;">' . htmlspecialchars($rsvpRow['guest_name']) . '</p>'
+        . '<p style="margin:0 0 14px 0;font-size:13px;color:#5A4D43;">' . htmlspecialchars($rsvpRow['email'] ?? '') . ' &bull; ' . intval($rsvpRow['guest_count'] ?? 1) . ' Guests</p>'
+        . '<p style="margin:0 0 8px 0;font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;color:#8C6B1C;">Select Ceremony Days to Accept:</p>'
+        . $checksHtml
+        . '<div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;">'
+        . '<button type="submit" name="decision" value="APPROVED" style="flex:1;min-width:160px;padding:14px;border:none;border-radius:12px;background:#059669;color:#fff;font-size:14px;font-weight:bold;cursor:pointer;">✓ Accept &amp; Email Guest</button>'
+        . '<button type="submit" name="decision" value="DECLINED" style="padding:14px 18px;border:1px solid #FECDD3;border-radius:12px;background:#FFF1F2;color:#BE123C;font-size:14px;font-weight:bold;cursor:pointer;">✕ Decline</button>'
+        . '</div></form></div></body></html>';
+    exit;
+}
+
+// --- ADMIN RSVP APPROVAL DECISION + AUTO-EMAIL GUEST (POST /api/rsvp/{id}/decision) ---
+if (preg_match('/^rsvp\/(\d+)\/decision$/', $route, $m) && $method === 'POST') {
+    header('Content-Type: application/json');
+    if (!isAdmin()) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'error' => 'Unauthorized']);
+        exit;
+    }
+
+    $id = intval($m[1]);
+    $body = getJsonInput();
+    $decision = strtoupper(trim($body['decision'] ?? 'APPROVED'));
+    $approvedEvents = $body['approvedEvents'] ?? ['MEHENDI', 'HALDI', 'WEDDING'];
+    $siteBaseUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'chandrikawedsxudong.com');
+
+    $res = processRsvpDecision($pdo, $id, $decision, $approvedEvents, $siteBaseUrl);
+    if (!empty($res['notFound'])) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'error' => 'RSVP request not found']);
+        exit;
+    }
+    unset($res['notFound'], $res['guest_name']);
+    echo json_encode($res);
     exit;
 }
 
