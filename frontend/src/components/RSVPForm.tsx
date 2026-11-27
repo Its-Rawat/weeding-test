@@ -13,6 +13,7 @@ import {
   KeyRound,
   Send,
   Calendar,
+  ChevronUp,
 } from "lucide-react";
 import type { AppConfig } from "../types";
 import { PersonalizedRSVPSection } from "./PersonalizedRSVPSection";
@@ -64,6 +65,7 @@ interface LookupResult {
 
 const RSVPForm: React.FC<{ config?: AppConfig }> = () => {
   const [token, setToken] = useState<string | null>(extractTokenFromUrl());
+  const [isExpanded, setIsExpanded] = useState<boolean>(() => Boolean(extractTokenFromUrl()));
   const [mode, setMode] = useState<"request" | "signin">("request");
 
   // Request Form State
@@ -94,10 +96,33 @@ const RSVPForm: React.FC<{ config?: AppConfig }> = () => {
 
   useEffect(() => {
     const handleLocationChange = () => {
-      setToken(extractTokenFromUrl());
+      const nextToken = extractTokenFromUrl();
+      setToken(nextToken);
+      if (nextToken) {
+        setIsExpanded(true);
+      }
     };
+    const handleOpenRsvp = (e: Event) => {
+      const customEvent = e as CustomEvent<{ mode?: "request" | "signin" }>;
+      if (customEvent?.detail?.mode) {
+        setMode(customEvent.detail.mode);
+      }
+      setIsExpanded(true);
+    };
+    const handleHashChange = () => {
+      if (window.location.hash === "#rsvp") {
+        setIsExpanded(true);
+      }
+    };
+
     window.addEventListener("popstate", handleLocationChange);
-    return () => window.removeEventListener("popstate", handleLocationChange);
+    window.addEventListener("wedding:open-rsvp", handleOpenRsvp as EventListener);
+    window.addEventListener("hashchange", handleHashChange);
+    return () => {
+      window.removeEventListener("popstate", handleLocationChange);
+      window.removeEventListener("wedding:open-rsvp", handleOpenRsvp as EventListener);
+      window.removeEventListener("hashchange", handleHashChange);
+    };
   }, []);
 
   const toggleEvent = (eventId: string) => {
@@ -198,22 +223,20 @@ const RSVPForm: React.FC<{ config?: AppConfig }> = () => {
   return (
     <section
       id="rsvp"
-      className="relative dark:bg-darkBg bg-[#FAF5EB] pt-16 pb-12 transition-colors duration-1000 md:pt-20 md:pb-16 border-t border-[#D4AF37]/25 overflow-hidden"
+      className={`relative dark:bg-darkBg bg-[#FAF5EB] transition-colors duration-1000 border-t border-[#D4AF37]/25 overflow-hidden ${
+        token || isExpanded ? "pt-16 pb-12 md:pt-20 md:pb-16" : "py-8 md:py-12"
+      }`}
     >
       <div className="container mx-auto max-w-4xl px-4 md:px-6 relative z-10">
-        {/* Section Header */}
-        <div className="mb-8 space-y-2.5 text-center md:mb-12">
-          <Heart className="text-[#8C1D24] dark:text-accent mx-auto mb-2 h-5 w-5 animate-pulse" />
-          <h2 className="font-serif text-4xl tracking-tight text-[#231C18] italic md:text-6xl dark:text-white">
-            RSVP
-          </h2>
-          <p className="tracking-luxury text-[10px] font-bold text-[#8C6B1C] uppercase md:text-[11px] dark:text-slate-400">
-            Confirm Your Attendance &amp; Receive Official Invitation Confirmation
-          </p>
-        </div>
-
         {token ? (
           <div className="max-w-2xl mx-auto space-y-6">
+            <div className="mb-6 space-y-2 text-center">
+              <Heart className="text-[#8C1D24] dark:text-accent mx-auto mb-1.5 h-5 w-5 animate-pulse" />
+              <h2 className="font-serif text-4xl tracking-tight text-[#231C18] italic md:text-5xl dark:text-white">
+                RSVP
+              </h2>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-[#FFFDF9] border border-[#D4AF37]/50 shadow-xs">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-[#8C1D24]" />
@@ -236,9 +259,83 @@ const RSVPForm: React.FC<{ config?: AppConfig }> = () => {
 
             <PersonalizedRSVPSection token={token} />
           </div>
+        ) : !isExpanded ? (
+          /* MINIMIZED RSVP STRIP — Casual visitors scrolling past don't see the full form */
+          <div className="max-w-3xl mx-auto">
+            <div className="rounded-3xl bg-white/95 dark:bg-darkSurface/95 border border-[#D4AF37]/40 dark:border-white/10 px-5 py-5 sm:px-8 sm:py-6 shadow-[0_10px_30px_rgba(140,107,28,0.08)] flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+              <div className="flex flex-col sm:flex-row items-center gap-3.5">
+                <div className="w-11 h-11 rounded-full bg-[#FAF5EB] dark:bg-black/30 border border-[#D4AF37]/50 flex items-center justify-center shrink-0">
+                  <Heart className="w-4 h-4 text-[#8C1D24] dark:text-[#F472B6]" />
+                </div>
+                <div>
+                  <div className="flex items-center justify-center sm:justify-start gap-2">
+                    <h2 className="font-serif text-2xl sm:text-3xl italic text-[#231C18] dark:text-white leading-none">
+                      RSVP
+                    </h2>
+                    <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#8C6B1C] dark:text-[#D4AF37]">
+                      &bull; Optional
+                    </span>
+                  </div>
+                  <p className="font-serif italic text-xs sm:text-sm text-[#5A4D43] dark:text-stone-400 mt-1">
+                    Planning to attend? Confirm your RSVP or check your invitation status.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2.5 shrink-0 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("request");
+                    setIsExpanded(true);
+                  }}
+                  className="flex-1 sm:flex-none px-5 py-2.5 rounded-full bg-gradient-to-r from-[#8C1D24] to-[#750D14] hover:opacity-95 text-white text-xs font-bold uppercase tracking-wider shadow-sm transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Confirm RSVP</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("signin");
+                    setIsExpanded(true);
+                  }}
+                  className="flex-1 sm:flex-none px-4 py-2.5 rounded-full border border-[#D4AF37]/60 bg-[#FAF5EB]/80 dark:bg-black/30 hover:bg-white text-[#5A4D43] dark:text-stone-200 text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <KeyRound className="w-3.5 h-3.5 text-[#8C1D24] dark:text-[#FBBF24]" />
+                  <span>Check Status</span>
+                </button>
+              </div>
+            </div>
+          </div>
         ) : (
           <div className="max-w-xl mx-auto">
-            <div className="rounded-3xl sm:rounded-4xl p-6 sm:p-9 bg-white/95 dark:bg-darkSurface/95 border border-[#D4AF37]/40 dark:border-white/10 shadow-[0_16px_45px_rgba(140,107,28,0.1)] relative overflow-hidden">
+            {/* Section Header when Expanded */}
+            <div className="mb-6 space-y-2 text-center md:mb-8 relative">
+              <Heart className="text-[#8C1D24] dark:text-accent mx-auto mb-1.5 h-5 w-5 animate-pulse" />
+              <h2 className="font-serif text-4xl tracking-tight text-[#231C18] italic md:text-5xl dark:text-white">
+                RSVP
+              </h2>
+              <p className="tracking-luxury text-[10px] font-bold text-[#8C6B1C] uppercase md:text-[11px] dark:text-slate-400">
+                Confirm Your Attendance &amp; Receive Official Invitation Confirmation
+              </p>
+            </div>
+
+            <div className="rounded-3xl sm:rounded-4xl p-5 sm:p-8 bg-white/95 dark:bg-darkSurface/95 border border-[#D4AF37]/40 dark:border-white/10 shadow-[0_16px_45px_rgba(140,107,28,0.1)] relative overflow-hidden">
+              <div className="flex items-center justify-between mb-4">
+                <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#8C6B1C] dark:text-[#D4AF37]">
+                  Guest Portal
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsExpanded(false)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#5A4D43] dark:text-stone-300 hover:text-[#8C1D24] hover:bg-[#FAF5EB] dark:hover:bg-white/10 border border-[#D4AF37]/30 transition-colors cursor-pointer"
+                >
+                  <ChevronUp className="w-3.5 h-3.5" />
+                  <span>Minimize</span>
+                </button>
+              </div>
+
               {/* Top Mode Switcher: Submit RSVP Request vs Guest Sign In / Status */}
               <div className="flex p-1 rounded-2xl bg-[#FAF5EB] dark:bg-black/30 border border-[#D4AF37]/30 mb-6">
                 <button

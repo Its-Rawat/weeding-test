@@ -54,10 +54,15 @@ const Navbar: React.FC<NavbarProps> = ({ theme, toggleTheme }) => {
   const handleNavClick = (e: React.MouseEvent, href: string) => {
     e.preventDefault();
     const id = href.replace("#", "");
-    const elem = document.getElementById(id);
-    if (elem) {
-      elem.scrollIntoView({ behavior: "smooth" });
+    if (id === "rsvp") {
+      window.dispatchEvent(new CustomEvent("wedding:open-rsvp", { detail: { mode: "request" } }));
     }
+    requestAnimationFrame(() => {
+      const elem = document.getElementById(id);
+      if (elem) {
+        elem.scrollIntoView({ behavior: "smooth" });
+      }
+    });
   };
 
   const itemBaseClass =

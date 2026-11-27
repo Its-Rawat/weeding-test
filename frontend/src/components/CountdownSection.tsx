@@ -290,6 +290,13 @@ const CountdownSection: React.FC<CountdownProps> = ({ config, allowedEvents }) =
           <span className="text-pink-300/60 dark:text-white/20 select-none">&bull;</span>
           <Link003
             href="#rsvp"
+            onClick={(e) => {
+              e.preventDefault();
+              window.dispatchEvent(new CustomEvent("wedding:open-rsvp", { detail: { mode: "request" } }));
+              requestAnimationFrame(() => {
+                document.getElementById("rsvp")?.scrollIntoView({ behavior: "smooth" });
+              });
+            }}
             className="text-[#DB2777] dark:text-[#F472B6] font-semibold hover:opacity-90 transition-opacity cursor-pointer"
           >
             Confirm RSVP
