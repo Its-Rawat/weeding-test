@@ -117,7 +117,7 @@ export const StoryModal: React.FC<StoryModalProps> = ({
             </span>
             <div>
               <span className="font-sans text-[10px] font-bold tracking-[0.25em] text-[#8C6B1C] uppercase block">
-                {currentSlide.chapter} • {currentIndex + 1} of {activeSlides.length}
+                Moment {currentIndex + 1} of {activeSlides.length}
               </span>
               <h4 className="font-serif italic text-sm sm:text-base font-bold text-[#231C18] dark:text-white leading-tight">
                 {currentSlide.title}

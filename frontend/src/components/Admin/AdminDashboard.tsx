@@ -1,4 +1,8 @@
 import {
+  AlertCircle,
+  BellRing,
+  Check,
+  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -7,6 +11,7 @@ import {
   Edit,
   Heart,
   Loader2,
+  Mail,
   MapPin,
   MessageCircle,
   Music,
@@ -14,6 +19,7 @@ import {
   QrCode,
   Save,
   Search,
+  Send,
   Settings,
   Sparkles,
   Trash2,
@@ -24,6 +30,7 @@ import {
   Calendar,
   Clock,
   ShieldCheck,
+  XCircle,
 } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
 import { invalidateConfigCache } from "../../hooks/useConfig";
@@ -35,9 +42,16 @@ import GuestManager from "./GuestManager";
 interface RSVP {
   id: number;
   guest_name: string;
+  email?: string;
+  phone?: string;
   attendance: "hadir" | "tidak_hadir" | "ragu";
   guest_count: number;
   message: string;
+  token?: string;
+  requested_events?: string[] | string;
+  approved_events?: string[] | string;
+  approval_status?: "PENDING_APPROVAL" | "APPROVED" | "DECLINED";
+  reviewed_at?: string;
   created_at: string;
 }
 
@@ -600,7 +614,7 @@ const SettingsTab: React.FC = () => {
               type="text"
               value={rawConfig.TIME_MEHENDI ?? ""}
               onChange={(e) => handleChange("TIME_MEHENDI", e.target.value)}
-              placeholder="e.g. 10:00 AM or 04:00 PM onwards"
+              placeholder="e.g. 4:00 PM onwards"
               className="w-full rounded-xl border border-amber-900/15 bg-white p-3 text-xs text-slate-800 outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20"
             />
           </div>
@@ -613,33 +627,20 @@ const SettingsTab: React.FC = () => {
               type="text"
               value={rawConfig.TIME_HALDI ?? ""}
               onChange={(e) => handleChange("TIME_HALDI", e.target.value)}
-              placeholder="e.g. 03:00 PM onwards"
+              placeholder="e.g. 9:00 AM onwards"
               className="w-full rounded-xl border border-amber-900/15 bg-white p-3 text-xs text-slate-800 outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20"
             />
           </div>
 
-          <div>
+          <div className="sm:col-span-2">
             <label className="block text-[11px] font-bold uppercase tracking-wider text-amber-900/70 mb-1">
-              🎺 Baraat Procession
-            </label>
-            <input
-              type="text"
-              value={rawConfig.TIME_BARAAT ?? ""}
-              onChange={(e) => handleChange("TIME_BARAAT", e.target.value)}
-              placeholder="e.g. 07:00 PM"
-              className="w-full rounded-xl border border-amber-900/15 bg-white p-3 text-xs text-slate-800 outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-amber-900/70 mb-1">
-              👑 Wedding Ceremony (Mandap &amp; Pheras)
+              👑 Wedding Ceremony
             </label>
             <input
               type="text"
               value={rawConfig.TIME_WEDDING ?? ""}
               onChange={(e) => handleChange("TIME_WEDDING", e.target.value)}
-              placeholder="e.g. 08:30 PM"
+              placeholder="e.g. 3:00 PM – 10:00 PM"
               className="w-full rounded-xl border border-amber-900/15 bg-white p-3 text-xs text-slate-800 outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20"
             />
           </div>
@@ -732,7 +733,7 @@ const SettingsTab: React.FC = () => {
                 type="text"
                 value={rawConfig.TEXT_FAMILY ?? ""}
                 onChange={(e) => handleChange("TEXT_FAMILY", e.target.value)}
-                placeholder="e.g. Warmly Hosted by Aditya Rawat &amp; Family"
+                placeholder="e.g. With Love &amp; Warm Regards"
                 className="w-full rounded-xl border border-amber-900/15 bg-white p-3 text-xs text-slate-800 outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20"
               />
             </div>
@@ -796,7 +797,79 @@ const SettingsTab: React.FC = () => {
         {showAdvanced && (
           <div className="p-6 pt-0 border-t border-amber-900/10 space-y-4">
             <div className="rounded-xl bg-amber-50/70 p-3.5 border border-amber-200/50 text-[11px] text-amber-800">
-              Note: These fields configure background integrations and raw widgets. Regular hosts do not need to change these.
+              Note: These fields configure email notifications (SMTP), background integrations, and raw widgets.
+            </div>
+
+            {/* Email / SMTP Server Settings */}
+            <div className="rounded-2xl border border-amber-200/70 bg-[#FAF7F2] p-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <Mail className="h-4 w-4 text-[#8C1D24]" />
+                <h4 className="font-serif text-sm font-bold text-[#231C18]">
+                  Email Delivery Settings (Optional SMTP)
+                </h4>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Leave blank to use default Hostinger webmail (<code>mail()</code>), or enter your SMTP details (e.g., <code>smtp.hostinger.com</code>) for guaranteed Inbox delivery when accepting guest RSVPs.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                    Admin Notification Email
+                  </label>
+                  <input
+                    type="email"
+                    value={rawConfig.ADMIN_NOTIFY_EMAIL ?? ""}
+                    onChange={(e) => handleChange("ADMIN_NOTIFY_EMAIL", e.target.value)}
+                    placeholder="rsvp@chandrikawedsxudong.com"
+                    className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs outline-none focus:border-amber-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                    SMTP Host &amp; Port
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={rawConfig.SMTP_HOST ?? ""}
+                      onChange={(e) => handleChange("SMTP_HOST", e.target.value)}
+                      placeholder="smtp.hostinger.com"
+                      className="flex-1 rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-mono outline-none focus:border-amber-600"
+                    />
+                    <input
+                      type="text"
+                      value={rawConfig.SMTP_PORT ?? ""}
+                      onChange={(e) => handleChange("SMTP_PORT", e.target.value)}
+                      placeholder="465"
+                      className="w-20 rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-mono outline-none focus:border-amber-600"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                    SMTP Username / Email
+                  </label>
+                  <input
+                    type="text"
+                    value={rawConfig.SMTP_USER ?? ""}
+                    onChange={(e) => handleChange("SMTP_USER", e.target.value)}
+                    placeholder="rsvp@chandrikawedsxudong.com"
+                    className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-mono outline-none focus:border-amber-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                    SMTP Password
+                  </label>
+                  <input
+                    type="password"
+                    value={rawConfig.SMTP_PASS ?? ""}
+                    onChange={(e) => handleChange("SMTP_PASS", e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-mono outline-none focus:border-amber-600"
+                  />
+                </div>
+              </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -911,23 +984,37 @@ const SettingsTab: React.FC = () => {
 // Main Admin Dashboard Component (5 Human-Friendly Categories)
 // -------------------------------------------------------------
 
+const parseEventList = (val: string[] | string | undefined): string[] => {
+  if (Array.isArray(val)) return val.map((x) => String(x).toUpperCase());
+  if (!val) return ["MEHENDI", "HALDI", "WEDDING"];
+  try {
+    const dec = JSON.parse(val);
+    if (Array.isArray(dec)) return dec.map((x) => String(x).toUpperCase());
+  } catch {
+    // comma separated fallback
+  }
+  return String(val)
+    .split(",")
+    .map((s) => s.trim().toUpperCase())
+    .filter(Boolean);
+};
+
 export const AdminDashboard = ({
   initialRsvps,
   initialWishes,
   siteUrl,
+  onRsvpApproved,
 }: {
   initialRsvps: RSVP[];
   initialWishes: Wish[];
   siteUrl: string;
+  onRsvpApproved?: () => void;
 }) => {
   const [activeTab, setActiveTab] = useState<
     "guests" | "wishes" | "music" | "print" | "settings"
   >("guests");
 
-  // Guests sub-view: VIP Personalized vs Open Public RSVPs
   const [guestSubTab, setGuestSubTab] = useState<"vip" | "public">("vip");
-
-  // Print sub-view: Table QR codes vs Printable PDF cards
   const [printSubTab, setPrintSubTab] = useState<"qr" | "pdf">("qr");
 
   const [rsvps, setRsvps] = useState(initialRsvps);
@@ -937,6 +1024,101 @@ export const AdminDashboard = ({
   const [editingItem, setEditingItem] = useState<any>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
+  // RSVP Approval Workflow state
+  const [reviewingId, setReviewingId] = useState<number | null>(null);
+  const [selectedEventsMap, setSelectedEventsMap] = useState<Record<number, string[]>>({});
+  const [adminToast, setAdminToast] = useState<{ message: string; type: "success" | "error" } | null>(
+    null
+  );
+
+  useEffect(() => {
+    setRsvps(initialRsvps);
+  }, [initialRsvps]);
+
+  useEffect(() => {
+    setWishes(initialWishes);
+  }, [initialWishes]);
+
+  const showToast = (message: string, type: "success" | "error" = "success") => {
+    setAdminToast({ message, type });
+    setTimeout(() => setAdminToast(null), 5000);
+  };
+
+  const pendingApprovals = useMemo(
+    () => rsvps.filter((r) => r.approval_status === "PENDING_APPROVAL"),
+    [rsvps]
+  );
+
+  const getSelectedEventsForRsvp = (item: RSVP): string[] => {
+    if (selectedEventsMap[item.id]) return selectedEventsMap[item.id];
+    if (item.approved_events) return parseEventList(item.approved_events);
+    if (item.requested_events) return parseEventList(item.requested_events);
+    return ["MEHENDI", "HALDI", "WEDDING"];
+  };
+
+  const toggleEventForApproval = (id: number, eventKey: string, current: string[]) => {
+    const next = current.includes(eventKey)
+      ? current.filter((e) => e !== eventKey)
+      : [...current, eventKey];
+    setSelectedEventsMap((prev) => ({ ...prev, [id]: next }));
+  };
+
+  const handleRsvpDecision = async (item: RSVP, decision: "APPROVED" | "DECLINED") => {
+    const chosenEvents = getSelectedEventsForRsvp(item);
+    if (decision === "APPROVED" && chosenEvents.length === 0) {
+      showToast("Please select at least one celebration day to approve.", "error");
+      return;
+    }
+
+    setReviewingId(item.id);
+    try {
+      const res = await fetch(`/api/rsvp/${item.id}/decision`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Admin-Key": "wedding2027",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          decision,
+          approvedEvents: chosenEvents,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success) {
+        setRsvps((prev) =>
+          prev.map((r) =>
+            r.id === item.id
+              ? {
+                  ...r,
+                  approval_status: decision,
+                  approved_events: chosenEvents,
+                  reviewed_at: new Date().toISOString(),
+                }
+              : r
+          )
+        );
+        if (decision === "APPROVED") {
+          const emailNote = item.email
+            ? json.emailSent
+              ? `Confirmation email sent to ${item.email}!`
+              : `Approved for ${chosenEvents.join(", ")} (Note: check SMTP settings if email didn't deliver).`
+            : `Approved for ${chosenEvents.join(", ")}.`;
+          showToast(`Accepted ${item.guest_name}! ${emailNote}`, "success");
+        } else {
+          showToast(`Declined RSVP request for ${item.guest_name}.`, "success");
+        }
+        onRsvpApproved?.();
+      } else {
+        showToast(json.error || "Failed to update RSVP decision.", "error");
+      }
+    } catch {
+      showToast("Network error processing RSVP approval.", "error");
+    } finally {
+      setReviewingId(null);
+    }
+  };
+
   const handleDelete = async (type: "rsvp" | "wish", ids: number[]) => {
     if (ids.length === 0) return;
     setIsDeleting(true);
@@ -944,7 +1126,8 @@ export const AdminDashboard = ({
       const actionKey = type === "rsvp" ? "delete_rsvp" : "delete_wish";
       const res = await fetch("/api/admin", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Admin-Key": "wedding2027" },
+        credentials: "include",
         body: JSON.stringify({ action: actionKey, ids }),
       });
       const json = await res.json();
@@ -953,6 +1136,7 @@ export const AdminDashboard = ({
           setRsvps((prev) => prev.filter((i) => !ids.includes(i.id)));
         if (type === "wish")
           setWishes((prev) => prev.filter((i) => !ids.includes(i.id)));
+        onRsvpApproved?.();
       } else {
         alert("Failed to delete: " + (json.error || "Unknown Error"));
       }
@@ -968,7 +1152,8 @@ export const AdminDashboard = ({
     try {
       const res = await fetch("/api/admin", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Admin-Key": "wedding2027" },
+        credentials: "include",
         body: JSON.stringify({
           action: type === "rsvp" ? "update_rsvp" : "update_wish",
           id,
@@ -995,15 +1180,30 @@ export const AdminDashboard = ({
   };
 
   const tabs = [
-    { id: "guests", label: "Guests & Invitations", icon: Users },
-    { id: "wishes", label: "Wishes & Blessings", icon: Heart },
-    { id: "music", label: "Music & Songs", icon: Music },
-    { id: "print", label: "Print & QR Codes", icon: Printer },
-    { id: "settings", label: "Wedding Details", icon: Settings },
+    { id: "guests", label: "Guests & Invitations", icon: Users, badge: pendingApprovals.length },
+    { id: "wishes", label: "Wishes & Blessings", icon: Heart, badge: 0 },
+    { id: "music", label: "Music & Songs", icon: Music, badge: 0 },
+    { id: "print", label: "Print & QR Codes", icon: Printer, badge: 0 },
+    { id: "settings", label: "Wedding Details", icon: Settings, badge: 0 },
   ];
 
   return (
     <div>
+      {adminToast && (
+        <div
+          className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-xl px-5 py-3.5 text-xs sm:text-sm font-semibold shadow-2xl transition-all ${
+            adminToast.type === "success" ? "bg-emerald-600 text-white" : "bg-red-600 text-white"
+          }`}
+        >
+          {adminToast.type === "success" ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          ) : (
+            <AlertCircle className="h-4 w-4 shrink-0" />
+          )}
+          <span>{adminToast.message}</span>
+        </div>
+      )}
+
       {isDeleting && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-xs">
           <div className="flex items-center gap-3 rounded-2xl bg-white p-6 shadow-2xl">
@@ -1030,7 +1230,16 @@ export const AdminDashboard = ({
               }`}
             >
               <tab.icon className="h-4 w-4" />
-              {tab.label}
+              <span>{tab.label}</span>
+              {tab.badge > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                    isActive ? "bg-white text-[#8C1D24]" : "bg-[#8C1D24] text-white"
+                  }`}
+                >
+                  {tab.badge}
+                </span>
+              )}
             </button>
           );
         })}
@@ -1038,9 +1247,9 @@ export const AdminDashboard = ({
 
       {/* Tab 1: Guests & Invitations */}
       {activeTab === "guests" && (
-        <div className="space-y-4">
-          {/* Sub-view switcher for Personalized vs Public RSVPs */}
-          <div className="flex items-center justify-between pb-1">
+        <div className="space-y-5">
+          {/* Sub-view switcher for Personalized vs RSVP Approval Requests */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
             <div className="inline-flex rounded-xl bg-white border border-amber-900/10 p-1 shadow-2xs">
               <button
                 type="button"
@@ -1051,7 +1260,7 @@ export const AdminDashboard = ({
                     : "text-slate-500 hover:text-slate-800"
                 }`}
               >
-                <Users className="h-3.5 w-3.5" /> Personalized Guest Invitations
+                <Users className="h-3.5 w-3.5" /> Guest List &amp; Invitations
               </button>
               <button
                 type="button"
@@ -1062,10 +1271,133 @@ export const AdminDashboard = ({
                     : "text-slate-500 hover:text-slate-800"
                 }`}
               >
-                <UserCheck className="h-3.5 w-3.5" /> Public Website RSVPs ({rsvps.length})
+                <BellRing className="h-3.5 w-3.5" /> RSVP Requests ({rsvps.length})
+                {pendingApprovals.length > 0 && (
+                  <span className="ml-1 rounded-full bg-[#8C1D24] px-1.5 py-0.5 text-[10px] text-white">
+                    {pendingApprovals.length} new
+                  </span>
+                )}
               </button>
             </div>
           </div>
+
+          {/* Highlight Queue: Pending Approvals Always Visible Right At Top of Guests Tab! */}
+          {pendingApprovals.length > 0 && (
+            <div className="rounded-3xl border-2 border-[#8C1D24]/30 bg-gradient-to-br from-[#FFF9F9] via-white to-[#FFF8EC] p-5 sm:p-6 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#8C1D24]/15 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#8C1D24] text-white shadow-xs">
+                    <BellRing className="h-4 w-4 animate-pulse" />
+                  </span>
+                  <div>
+                    <h3 className="font-serif text-lg font-bold italic text-[#231C18]">
+                      RSVP Requests Awaiting Your Acceptance ({pendingApprovals.length})
+                    </h3>
+                    <p className="text-[11px] text-amber-900/70">
+                      Choose the wedding day(s) and click <strong>Accept &amp; Email Guest</strong> — they will automatically receive an acceptance email at their registered email.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-3">
+                {pendingApprovals.map((req) => {
+                  const chosen = getSelectedEventsForRsvp(req);
+                  const isBusy = reviewingId === req.id;
+
+                  return (
+                    <div
+                      key={req.id}
+                      className="rounded-2xl border border-amber-900/15 bg-white p-4 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-serif text-base font-bold text-[#231C18]">
+                            {req.guest_name}
+                          </span>
+                          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
+                            {req.guest_count} {req.guest_count === 1 ? "Guest" : "Guests"}
+                          </span>
+                          <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-bold text-[#8C1D24] uppercase">
+                            Pending Review
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                          {req.email && (
+                            <span className="inline-flex items-center gap-1 font-semibold text-blue-700">
+                              <Mail className="h-3.5 w-3.5" /> {req.email}
+                            </span>
+                          )}
+                          {req.phone && <span>📱 {req.phone}</span>}
+                        </div>
+
+                        {req.message && (
+                          <p className="text-xs italic text-slate-500">
+                            &ldquo;{req.message}&rdquo;
+                          </p>
+                        )}
+
+                        {/* Selectable Ceremonies to Approve */}
+                        <div className="pt-1 flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-900/60 mr-1">
+                            Accept For:
+                          </span>
+                          {[
+                            { key: "MEHENDI", label: "🌿 Mehendi (14 Feb)" },
+                            { key: "HALDI", label: "🌼 Haldi (15 Feb)" },
+                            { key: "WEDDING", label: "👑 Wedding (15 Feb)" },
+                          ].map((ev) => {
+                            const checked = chosen.includes(ev.key);
+                            return (
+                              <button
+                                key={ev.key}
+                                type="button"
+                                onClick={() => toggleEventForApproval(req.id, ev.key, chosen)}
+                                className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                                  checked
+                                    ? "bg-[#8C1D24] text-white border-[#8C1D24]"
+                                    : "bg-slate-50 text-slate-500 border-slate-200 hover:bg-amber-50"
+                                }`}
+                              >
+                                {checked ? "✓ " : ""}{ev.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleRsvpDecision(req, "APPROVED")}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition cursor-pointer disabled:opacity-50"
+                        >
+                          {isBusy ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          )}
+                          Accept &amp; Email Guest
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleRsvpDecision(req, "DECLINED")}
+                          className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3 py-2.5 text-xs font-bold text-rose-700 transition cursor-pointer disabled:opacity-50"
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          Decline
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {guestSubTab === "vip" ? (
             <GuestManager />
@@ -1074,10 +1406,10 @@ export const AdminDashboard = ({
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-2xl border border-amber-900/10 bg-white p-4 shadow-xs">
                 <div>
                   <h3 className="font-serif text-base font-bold italic text-[#231C18]">
-                    Public Website RSVP Submissions
+                    Website RSVP Requests &amp; History
                   </h3>
                   <p className="text-xs text-amber-900/60">
-                    Responses received directly from the open RSVP form on the website.
+                    All RSVP requests submitted through the website, including accepted and pending invitations.
                   </p>
                 </div>
                 <a
@@ -1093,43 +1425,76 @@ export const AdminDashboard = ({
                 data={rsvps}
                 columns={[
                   {
-                    header: "Guest Name",
-                    accessor: "guest_name",
-                    className: "font-semibold text-slate-900",
+                    header: "Guest & Email",
+                    accessor: (item) => (
+                      <div>
+                        <p className="font-semibold text-slate-900">{item.guest_name}</p>
+                        {item.email && <p className="text-[11px] text-blue-700">{item.email}</p>}
+                        {item.phone && <p className="text-[10px] text-slate-400">{item.phone}</p>}
+                      </div>
+                    ),
                   },
                   {
-                    header: "Attendance",
+                    header: "Approval Status",
                     accessor: (item) => (
-                      <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                          item.attendance === "hadir"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : item.attendance === "tidak_hadir"
-                            ? "bg-rose-100 text-rose-800"
-                            : "bg-amber-100 text-amber-800"
-                        }`}
-                      >
-                        {item.attendance === "hadir"
-                          ? "Attending"
-                          : item.attendance === "tidak_hadir"
-                          ? "Cannot Attend"
-                          : "Tentative"}
-                      </span>
+                      <div className="space-y-1">
+                        <span
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                            item.approval_status === "APPROVED"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : item.approval_status === "DECLINED"
+                              ? "bg-rose-100 text-rose-800"
+                              : item.approval_status === "PENDING_APPROVAL"
+                              ? "bg-amber-100 text-amber-900"
+                              : "bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          {item.approval_status === "APPROVED"
+                            ? "Accepted & Emailed"
+                            : item.approval_status === "DECLINED"
+                            ? "Declined"
+                            : item.approval_status === "PENDING_APPROVAL"
+                            ? "Pending Approval"
+                            : "Attending"}
+                        </span>
+                        {item.approval_status === "PENDING_APPROVAL" && (
+                          <div>
+                            <button
+                              type="button"
+                              onClick={() => handleRsvpDecision(item, "APPROVED")}
+                              disabled={reviewingId === item.id}
+                              className="mt-1 inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1 text-[10px] font-bold text-white cursor-pointer"
+                            >
+                              <CheckCircle2 className="h-3 w-3" /> Accept &amp; Email
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     ),
+                  },
+                  {
+                    header: "Ceremonies",
+                    accessor: (item) => {
+                      const evs = parseEventList(item.approved_events || item.requested_events);
+                      return (
+                        <div className="flex flex-wrap gap-1 max-w-[160px]">
+                          {evs.map((ev) => (
+                            <span
+                              key={ev}
+                              className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-amber-50 text-amber-900 border border-amber-200/60"
+                            >
+                              {ev}
+                            </span>
+                          ))}
+                        </div>
+                      );
+                    },
                   },
                   {
                     header: "Pax",
                     accessor: (item) => (
                       <span className="font-medium text-slate-700">
                         {item.guest_count}
-                      </span>
-                    ),
-                  },
-                  {
-                    header: "Message",
-                    accessor: (item) => (
-                      <span className="block max-w-[240px] truncate text-slate-500 italic">
-                        {item.message ? `"${item.message}"` : "—"}
                       </span>
                     ),
                   },

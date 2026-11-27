@@ -8,26 +8,34 @@
     <link rel="apple-touch-icon" href="/favicon.png" />
     <title>The Wedding of Chandrika &amp; Xudong</title>
     <meta name="description" content="We joyfully invite you to celebrate our wedding day." />
-    
+
     <!-- iOS Safari & Mobile Web App Theme: Guarantees 0ms dark royal viewport (No white status bar or flash) -->
     <meta name="theme-color" content="#120B16" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
 
-    <!-- High-Priority Preloads: Instant first paint on mobile -->
+    <!-- High-Priority Preloads: Instant first paint on iPhone & mobile -->
     <link rel="preload" as="image" href="/Short_LandingPageVid_poster.jpg" fetchpriority="high" />
     <link rel="preload" as="image" href="/illustrations/omfg_dog_running.gif" />
 
-    <!-- Google Fonts Optimized (Specific weights, display=swap, preconnect) -->
+    <!-- Google Fonts (Non-Render-Blocking & Trimmed to Active Fonts Only for fast iPhone load) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Great+Vibes&family=Italiana&family=Marcellus&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Italiana&family=Pinyon+Script&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Italiana&family=Pinyon+Script&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
 
     <style>
-      /* 0ms Native Royal Canvas: Guarantees Safari never paints a white flash */
+      /* 0ms Native Royal Canvas: Guarantees iPhone Safari never paints a white flash */
       html, body {
         margin: 0;
         padding: 0;
@@ -68,8 +76,8 @@
         100% { transform: translateY(-3px); }
       }
       @keyframes initGlow {
-        0%, 100% { opacity: 0.3; transform: scale(1); }
-        50% { opacity: 0.6; transform: scale(1.08); }
+        0%, 100% { opacity: 0.45; transform: scale(1); }
+        50% { opacity: 0.75; transform: scale(1.06); }
       }
     </style>
 
@@ -81,6 +89,7 @@
         } else {
           document.documentElement.classList.remove("dark");
         }
+        window.__WEDDING_PRELOAD__ = { start: Date.now(), pct: 28 };
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>
@@ -89,9 +98,9 @@
     <div id="root">
       <!-- 0ms Instant HTML Preloader: Painted on the very first frame before JS/CSS loads -->
       <div id="app-preloader" style="position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;min-height:100vh;min-height:100svh;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%, #261022 0%, #1B0F20 50%, #120B16 100%);color:white;user-select:none;padding:16px;box-sizing:border-box;">
-        <!-- Ambient Glow Orbs -->
-        <div style="position:absolute;top:25%;left:50%;transform:translate(-50%,-50%);width:360px;height:360px;border-radius:50%;background:rgba(245,158,11,0.18);filter:blur(100px);pointer-events:none;animation:initGlow 3s infinite ease-in-out;"></div>
-        
+        <!-- Lightweight Radial Ambient Glow (Zero expensive CSS blur filter for 60fps iPhone rendering) -->
+        <div style="position:absolute;top:25%;left:50%;transform:translate(-50%,-50%);width:360px;height:360px;border-radius:50%;background:radial-gradient(circle, rgba(245,158,11,0.28) 0%, rgba(236,72,153,0.12) 45%, transparent 72%);pointer-events:none;animation:initGlow 3s infinite ease-in-out;"></div>
+
         <div style="position:relative;z-index:10;display:flex;flex-direction:column;align-items:center;text-align:center;max-width:380px;width:100%;">
           <!-- Floating Lalten Lamp -->
           <div style="position:relative;margin-bottom:24px;display:flex;flex-direction:column;align-items:center;animation:initHover 3.6s ease-in-out infinite;">
@@ -100,9 +109,9 @@
             <!-- Dome Canopy -->
             <div style="width:80px;height:16px;border-radius:16px 16px 0 0;background:linear-gradient(90deg, #D97706, #FBBF24, #D97706);box-shadow:0 2px 8px rgba(0,0,0,0.4);"></div>
             <!-- Glass Body with Rising Inner Glow & Percentage -->
-            <div style="position:relative;width:96px;height:128px;border-radius:24px;border:2px solid rgba(253,224,71,0.9);background:linear-gradient(180deg, rgba(0,0,0,0.5), rgba(38,16,34,0.7), rgba(18,11,22,0.9));box-shadow:0 0 35px rgba(245,158,11,0.45);display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;padding:6px;">
+            <div style="position:relative;width:96px;height:128px;border-radius:24px;border:2px solid rgba(253,224,71,0.9);background:linear-gradient(180deg, rgba(0,0,0,0.5), rgba(38,16,34,0.7), rgba(18,11,22,0.9));box-shadow:0 0 30px rgba(245,158,11,0.4);display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;padding:6px;">
               <!-- Rising Liquid Fill -->
-              <div id="init-fill" style="position:absolute;bottom:0;left:0;right:0;height:25%;background:linear-gradient(0deg, rgba(225,29,72,0.85), rgba(245,158,11,0.85), rgba(254,240,138,0.9));box-shadow:0 0 24px rgba(253,224,71,0.85);transition:height 0.4s ease-out;">
+              <div id="init-fill" style="position:absolute;bottom:0;left:0;right:0;height:28%;background:linear-gradient(0deg, rgba(225,29,72,0.85), rgba(245,158,11,0.85), rgba(254,240,138,0.9));box-shadow:0 0 20px rgba(253,224,71,0.75);transition:height 0.25s ease-out;">
                 <div style="position:absolute;top:0;left:0;right:0;height:3px;background:rgba(255,255,255,0.85);box-shadow:0 0 8px #fff;"></div>
               </div>
               <!-- Akhand Jyoti Diya Flame -->
@@ -110,7 +119,7 @@
               <!-- Glowing Percentage Inside Lantern -->
               <div style="position:relative;z-index:2;margin:auto;display:flex;flex-direction:column;align-items:center;">
                 <div style="display:flex;align-items:baseline;">
-                  <span id="init-pct" style="font-family:'Italiana',serif,Georgia;font-size:32px;font-weight:300;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,0.9),0 0 14px rgba(254,240,138,0.85);">25</span>
+                  <span id="init-pct" style="font-family:'Italiana',serif,Georgia;font-size:32px;font-weight:300;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,0.9),0 0 14px rgba(254,240,138,0.85);">28</span>
                   <span style="font-size:12px;font-weight:600;color:#FEF08A;margin-left:2px;text-shadow:0 1px 4px rgba(0,0,0,0.9);">%</span>
                 </div>
                 <span style="font-size:8.5px;font-weight:700;letter-spacing:0.25em;color:rgba(255,255,255,0.9);text-transform:uppercase;">C &amp; X</span>
@@ -131,8 +140,8 @@
           <!-- Rico Running Mascot -->
           <div style="display:flex;flex-direction:column;align-items:center;">
             <div style="position:relative;display:flex;flex-direction:column;align-items:center;">
-              <div style="position:absolute;bottom:-4px;width:96px;height:12px;border-radius:50%;background:rgba(253,224,71,0.3);filter:blur(4px);"></div>
-              <img src="/illustrations/omfg_dog_running.gif" alt="Running Mascot" style="width:76px;height:auto;image-rendering:pixelated;filter:drop-shadow(0 4px 16px rgba(253,224,71,0.45));animation:initBob 0.6s ease-in-out infinite alternate;" />
+              <div style="position:absolute;bottom:-4px;width:96px;height:12px;border-radius:50%;background:radial-gradient(ellipse, rgba(253,224,71,0.35) 0%, transparent 70%);"></div>
+              <img src="/illustrations/omfg_dog_running.gif" alt="Running Mascot" style="width:76px;height:auto;image-rendering:pixelated;filter:drop-shadow(0 4px 12px rgba(253,224,71,0.4));animation:initBob 0.6s ease-in-out infinite alternate;" />
             </div>
             <div style="display:flex;align-items:center;gap:8px;margin-top:10px;opacity:0.6;">
               <div style="width:32px;height:1px;background:linear-gradient(90deg, transparent, #FDE047);"></div>
@@ -144,20 +153,20 @@
       </div>
     </div>
     <script>
-      // 0ms Micro-Incrementer: smoothly increments progress until React mounts
+      // 0ms Micro-Incrementer: seamlessly hands off progress to React without backward jump
       (function() {
         var pctEl = document.getElementById("init-pct");
         var fillEl = document.getElementById("init-fill");
-        var val = 25;
+        var state = window.__WEDDING_PRELOAD__ || { start: Date.now(), pct: 28 };
         var timer = setInterval(function() {
           if (!pctEl || !document.getElementById("app-preloader")) {
             clearInterval(timer);
             return;
           }
-          val = Math.min(88, val + Math.floor(Math.random() * 6 + 3));
-          pctEl.innerText = val;
-          if (fillEl) fillEl.style.height = val + "%";
-        }, 160);
+          state.pct = Math.min(92, state.pct + Math.floor(Math.random() * 8 + 5));
+          pctEl.innerText = state.pct;
+          if (fillEl) fillEl.style.height = state.pct + "%";
+        }, 120);
       })();
     </script>
   </body>

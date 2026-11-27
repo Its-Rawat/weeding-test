@@ -15,7 +15,8 @@ const FloatingPetals: React.FC = () => {
   const [petals, setPetals] = useState<Petal[]>([]);
 
   useEffect(() => {
-    const petalCount = 20;
+    const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
+    const petalCount = isMobile ? 8 : 16;
     const types: ("pink" | "yellow" | "white")[] = [
       "pink",
       "yellow",
@@ -34,10 +35,10 @@ const FloatingPetals: React.FC = () => {
       left: `${Math.random() * 98}%`,
       delay: `${Math.random() * 8}s`,
       duration: `${9 + Math.random() * 8}s`,
-      size: 14 + Math.random() * 16,
+      size: 14 + Math.random() * 14,
       rotation: `${Math.random() * 360}deg`,
       type: types[i % types.length],
-      drift: (Math.random() - 0.5) * 80,
+      drift: (Math.random() - 0.5) * 60,
     }));
     setPetals(newPetals);
   }, []);
@@ -45,13 +46,13 @@ const FloatingPetals: React.FC = () => {
   return (
     <div className="pointer-events-none fixed inset-0 z-[2] overflow-hidden">
       {petals.map((p) => {
-        // Color mapping for Pink, Yellow, White wedding theme
+        // Color mapping for Pink, Yellow, White wedding theme (omits expensive blur shadows for mobile fps)
         const colorClass =
           p.type === "pink"
-            ? "from-[#F472B6]/60 via-[#EC4899]/70 to-[#DB2777]/60 shadow-[0_2px_8px_rgba(236,72,153,0.3)]"
+            ? "from-[#F472B6]/60 via-[#EC4899]/70 to-[#DB2777]/60"
             : p.type === "yellow"
-            ? "from-[#FDE047]/70 via-[#F59E0B]/75 to-[#D97706]/70 shadow-[0_2px_8px_rgba(245,158,11,0.3)]"
-            : "from-[#FFFFFF]/85 via-[#FFFBEB]/90 to-[#FEF08A]/70 shadow-[0_2px_8px_rgba(255,255,255,0.4)]";
+            ? "from-[#FDE047]/70 via-[#F59E0B]/75 to-[#D97706]/70"
+            : "from-[#FFFFFF]/85 via-[#FFFBEB]/90 to-[#FEF08A]/70";
 
         return (
           <div

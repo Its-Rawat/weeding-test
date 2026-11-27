@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { LogOut, ArrowLeft, Heart, Sparkles, ShieldCheck } from "lucide-react";
+import { LogOut, ArrowLeft, Sparkles, ShieldCheck, BellRing } from "lucide-react";
 import AdminDashboard from "../components/Admin/AdminDashboard";
 import type { RSVP, Wish } from "../types";
 
@@ -101,6 +101,8 @@ export const AdminPage: React.FC = () => {
     );
   }
 
+  const pendingApprovals = rsvps.filter((r) => r.approval_status === "PENDING_APPROVAL").length;
+
   return (
     <main className="min-h-screen bg-[#FDFBF7] text-[#231C18] antialiased">
       {!isAuthenticated ? (
@@ -164,7 +166,7 @@ export const AdminPage: React.FC = () => {
           {/* Top Header */}
           <header className="mb-8 flex flex-col gap-4 border-b border-amber-900/10 pb-6 md:flex-row md:items-center md:justify-between">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <a
                   href="/"
                   className="inline-flex items-center gap-1.5 rounded-full border border-amber-900/15 bg-white px-3.5 py-1 text-xs font-semibold text-amber-900/80 shadow-2xs hover:bg-amber-50 hover:text-amber-950 transition"
@@ -174,6 +176,12 @@ export const AdminPage: React.FC = () => {
                 <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200/60">
                   <Sparkles className="h-3 w-3" /> Host Portal
                 </span>
+                {pendingApprovals > 0 && (
+                  <span className="flex items-center gap-1.5 text-[11px] font-bold text-white bg-gradient-to-r from-[#8C1D24] to-[#B71C1C] px-3 py-0.5 rounded-full shadow-xs animate-pulse">
+                    <BellRing className="h-3 w-3" /> {pendingApprovals} Pending RSVP{" "}
+                    {pendingApprovals === 1 ? "Request" : "Requests"}
+                  </span>
+                )}
               </div>
               <h1 className="mt-2 font-serif text-3xl font-bold italic sm:text-4xl text-[#231C18]">
                 Chandrika &amp; Xudong
@@ -194,11 +202,12 @@ export const AdminPage: React.FC = () => {
             </div>
           </header>
 
-          {/* Unified Host Dashboard with 5 simplified tabs */}
+          {/* Unified Host Dashboard */}
           <AdminDashboard
             initialRsvps={rsvps as any}
             initialWishes={wishes as any}
             siteUrl={window.location.origin}
+            onRsvpApproved={loadData}
           />
         </div>
       )}

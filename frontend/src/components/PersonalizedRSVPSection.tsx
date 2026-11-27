@@ -165,7 +165,7 @@ export const PersonalizedRSVPSection: React.FC<PersonalizedRSVPProps> = ({ token
           Invitation Not Found
         </h3>
         <p className="font-serif italic text-sm text-[#5A4D43] max-w-md mx-auto mb-4">
-          We could not locate an invitation with this link. Please check the URL sent to you or contact Aditya Rawat & family.
+          We could not locate an invitation with this link. Please check the URL sent to you or contact the wedding host at rsvp@chandrikawedsxudong.com.
         </p>
         <a
           href="/"

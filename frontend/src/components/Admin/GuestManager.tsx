@@ -9,16 +9,15 @@ import {
   Copy,
   Check,
   Trash2,
-  Share2,
   RefreshCw,
   X,
   Plus,
   Loader2,
   AlertCircle,
   ExternalLink,
-  ShieldCheck,
-  Sparkles,
   MessageCircle,
+  Mail,
+  Send,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 
@@ -31,6 +30,8 @@ interface GuestMember {
 interface GuestItem {
   id: number;
   name: string;
+  email?: string;
+  phone?: string;
   type: "FAMILY" | "INDIVIDUAL";
   token: string;
   rsvpLink: string;
@@ -55,11 +56,16 @@ export const GuestManager: React.FC = () => {
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  // Email Sending States
+  const [sendingEmailId, setSendingEmailId] = useState<number | null>(null);
+  const [isSendingBulkEmail, setIsSendingBulkEmail] = useState(false);
+
   // Toast
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
 
   // Single Guest Form State
   const [guestName, setGuestName] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
   const [guestType, setGuestType] = useState<"FAMILY" | "INDIVIDUAL">("FAMILY");
   const [members, setMembers] = useState<string[]>([""]);
   const [allowedEvents, setAllowedEvents] = useState<string[]>(["MEHENDI", "HALDI", "WEDDING"]);
@@ -72,7 +78,7 @@ export const GuestManager: React.FC = () => {
 
   const showToast = (message: string, type: "success" | "error" = "success") => {
     setToast({ message, type });
-    setTimeout(() => setToast(null), 3500);
+    setTimeout(() => setToast(null), 4000);
   };
 
   const loadGuests = async () => {
@@ -106,6 +112,67 @@ export const GuestManager: React.FC = () => {
     setCopiedToken(token);
     showToast("RSVP link copied to clipboard!", "success");
     setTimeout(() => setCopiedToken(null), 2500);
+  };
+
+  const handleSendSingleEmail = async (guest: GuestItem) => {
+    if (!guest.email) {
+      showToast(`No email registered for ${guest.name}`, "error");
+      return;
+    }
+    setSendingEmailId(guest.id);
+    try {
+      const res = await fetch(`/api/guests/${guest.id}/send-email`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Admin-Key": "wedding2027",
+        },
+        credentials: "include",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        showToast(`Invitation email sent to ${guest.email}!`, "success");
+      } else {
+        showToast(data.error || "Failed to send email invitation", "error");
+      }
+    } catch {
+      showToast("Network error sending email", "error");
+    } finally {
+      setSendingEmailId(null);
+    }
+  };
+
+  const handleSendBulkEmail = async () => {
+    const emailable = guests.filter((g) => g.email && g.email.includes("@"));
+    if (emailable.length === 0) {
+      showToast("No guests have an email address added yet.", "error");
+      return;
+    }
+    if (!confirm(`Send personalized wedding invitation emails to ${emailable.length} guest(s) with email addresses?`)) {
+      return;
+    }
+    setIsSendingBulkEmail(true);
+    try {
+      const res = await fetch("/api/guests/bulk-email", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Admin-Key": "wedding2027",
+        },
+        credentials: "include",
+        body: JSON.stringify({ guestIds: emailable.map((g) => g.id) }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        showToast(`Sent ${data.sentCount ?? emailable.length} email invitations!`, "success");
+      } else {
+        showToast(data.error || "Bulk email failed", "error");
+      }
+    } catch {
+      showToast("Network error sending bulk emails", "error");
+    } finally {
+      setIsSendingBulkEmail(false);
+    }
   };
 
   const handleToggleStatus = async (id: number, currentStatus: string) => {
@@ -146,7 +213,6 @@ export const GuestManager: React.FC = () => {
     }
   };
 
-  // Add Single Guest
   const handleAddGuestSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!guestName.trim()) {
@@ -159,6 +225,7 @@ export const GuestManager: React.FC = () => {
       const filteredMembers = members.map((m) => m.trim()).filter(Boolean);
       const payload: any = {
         name: guestName.trim(),
+        email: guestEmail.trim() || undefined,
         type: guestType,
         allowedEvents: allowedEvents.length > 0 ? allowedEvents : ["WEDDING"],
       };
@@ -179,8 +246,8 @@ export const GuestManager: React.FC = () => {
         const created = await res.json();
         setGuests((prev) => [created, ...prev]);
         showToast(`Successfully created invitation for "${created.name}"!`, "success");
-        // Reset form
         setGuestName("");
+        setGuestEmail("");
         setGuestType("FAMILY");
         setMembers([""]);
         setAllowedEvents(["MEHENDI", "HALDI", "WEDDING"]);
@@ -196,23 +263,25 @@ export const GuestManager: React.FC = () => {
     }
   };
 
-  // Download Sample Excel Template
   const handleDownloadTemplate = () => {
     const sampleData = [
       {
         Name: "Sharma Family",
+        Email: "sharma.family@example.com",
         Type: "FAMILY",
         Members: "Rajesh Sharma, Sunita Sharma, Rahul Sharma",
         Events: "MEHENDI, HALDI, WEDDING",
       },
       {
         Name: "Dr. Vikram Sethi",
+        Email: "vikram.sethi@example.com",
         Type: "INDIVIDUAL",
         Members: "",
         Events: "HALDI, WEDDING",
       },
       {
         Name: "Pooja & Amit Verma",
+        Email: "pooja.verma@example.com",
         Type: "FAMILY",
         Members: "Pooja Verma, Amit Verma",
         Events: "WEDDING",
@@ -226,7 +295,6 @@ export const GuestManager: React.FC = () => {
     showToast("Downloaded sample Excel template!", "success");
   };
 
-  // Handle Excel File Selected
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -241,28 +309,40 @@ export const GuestManager: React.FC = () => {
         const worksheet = workbook.Sheets[firstSheetName];
         const rows: any[] = XLSX.utils.sheet_to_json(worksheet);
 
-        const parsed = rows.map((r) => {
-          const name = r.Name || r.name || r["Guest Name"] || r["GUEST NAME"] || "";
-          const rawType = (r.Type || r.type || "FAMILY").toUpperCase();
-          const type = rawType.includes("IND") ? "INDIVIDUAL" : "FAMILY";
+        const parsed = rows
+          .map((r) => {
+            const name = r.Name || r.name || r["Guest Name"] || r["GUEST NAME"] || "";
+            const emailVal = r.Email || r.email || r["Email Address"] || "";
+            const rawType = (r.Type || r.type || "FAMILY").toUpperCase();
+            const type = rawType.includes("IND") ? "INDIVIDUAL" : "FAMILY";
 
-          const rawMembers = r.Members || r.members || r["Family Members"] || "";
-          const membersList = typeof rawMembers === "string"
-            ? rawMembers.split(",").map((m: string) => m.trim()).filter(Boolean)
-            : [];
+            const rawMembers = r.Members || r.members || r["Family Members"] || "";
+            const membersList =
+              typeof rawMembers === "string"
+                ? rawMembers
+                    .split(",")
+                    .map((m: string) => m.trim())
+                    .filter(Boolean)
+                : [];
 
-          const rawEvents = r.Events || r.events || r.Ceremonies || "MEHENDI, HALDI, WEDDING";
-          const eventsList = typeof rawEvents === "string"
-            ? rawEvents.split(",").map((ev: string) => ev.trim().toUpperCase()).filter(Boolean)
-            : ["MEHENDI", "HALDI", "WEDDING"];
+            const rawEvents = r.Events || r.events || r.Ceremonies || "MEHENDI, HALDI, WEDDING";
+            const eventsList =
+              typeof rawEvents === "string"
+                ? rawEvents
+                    .split(",")
+                    .map((ev: string) => ev.trim().toUpperCase())
+                    .filter(Boolean)
+                : ["MEHENDI", "HALDI", "WEDDING"];
 
-          return {
-            name: String(name).trim(),
-            type,
-            members: membersList,
-            allowedEvents: eventsList.length > 0 ? eventsList : ["WEDDING"],
-          };
-        }).filter((item) => item.name);
+            return {
+              name: String(name).trim(),
+              email: emailVal ? String(emailVal).trim() : undefined,
+              type,
+              members: membersList,
+              allowedEvents: eventsList.length > 0 ? eventsList : ["WEDDING"],
+            };
+          })
+          .filter((item) => item.name);
 
         setBulkParsed(parsed);
       } catch (err) {
@@ -273,7 +353,6 @@ export const GuestManager: React.FC = () => {
     reader.readAsBinaryString(file);
   };
 
-  // Execute Bulk Upload to Server
   const handleBulkImportSubmit = async () => {
     if (bulkParsed.length === 0) return;
     setIsImporting(true);
@@ -305,7 +384,6 @@ export const GuestManager: React.FC = () => {
     }
   };
 
-  // Export Full Guests List to Excel
   const handleExportGuests = () => {
     if (guests.length === 0) {
       showToast("No guests to export", "error");
@@ -317,14 +395,15 @@ export const GuestManager: React.FC = () => {
       return {
         "S.No": i + 1,
         "Guest / Family Name": g.name,
-        "Type": g.type,
+        Email: g.email || "",
+        Type: g.type,
         "Personalized RSVP Link": link,
-        "Token": g.token,
+        Token: g.token,
         "Allowed Ceremonies": g.allowedEvents.join(", "),
         "Attendance Status": g.rsvpStatus,
         "Family Members": g.members.map((m) => m.name + (m.attending ? " (Attending)" : "")).join(", "),
         "Link Status": g.status,
-        "Message": g.message || "",
+        Message: g.message || "",
         "Responded Date": g.respondedAt || "",
       };
     });
@@ -336,10 +415,10 @@ export const GuestManager: React.FC = () => {
     showToast("Exported guest list to Excel!", "success");
   };
 
-  // Filtering
   const filteredGuests = guests.filter((g) => {
     const matchesSearch =
       g.name.toLowerCase().includes(search.toLowerCase()) ||
+      (g.email && g.email.toLowerCase().includes(search.toLowerCase())) ||
       g.token.toLowerCase().includes(search.toLowerCase()) ||
       g.members.some((m) => m.name.toLowerCase().includes(search.toLowerCase()));
 
@@ -352,7 +431,6 @@ export const GuestManager: React.FC = () => {
     return matchesSearch && matchesStatus;
   });
 
-  // Calculate statistics
   const totalGuests = guests.length;
   const attendingGuests = guests.filter((g) => g.rsvpStatus === "ATTENDING");
   const attendingPax = attendingGuests.reduce((acc, g) => {
@@ -361,13 +439,13 @@ export const GuestManager: React.FC = () => {
   }, 0);
   const pendingCount = guests.filter((g) => g.rsvpStatus === "PENDING").length;
   const declinedCount = guests.filter((g) => g.rsvpStatus === "NOT_ATTENDING").length;
+  const emailableCount = guests.filter((g) => g.email && g.email.includes("@")).length;
 
   return (
     <div className="space-y-6">
-      {/* Toast Notification */}
       {toast && (
         <div
-          className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-medium shadow-2xl transition-all duration-300 animate-slide-up ${
+          className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-medium shadow-2xl transition-all duration-300 ${
             toast.type === "success" ? "bg-emerald-600 text-white" : "bg-red-600 text-white"
           }`}
         >
@@ -417,7 +495,7 @@ export const GuestManager: React.FC = () => {
       </div>
 
       {/* Main Action Bar */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-3xl border border-amber-900/10 bg-white p-5 sm:p-6 shadow-xs">
+      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 rounded-3xl border border-amber-900/10 bg-white p-5 sm:p-6 shadow-xs">
         <div>
           <div className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-800 border border-amber-200">
@@ -428,20 +506,36 @@ export const GuestManager: React.FC = () => {
             </h2>
           </div>
           <p className="mt-1 text-xs text-amber-900/60">
-            Send 1-click personalized WhatsApp invitations and effortlessly track guest attendance for each ceremony.
+            Send 1-click WhatsApp or Email invitations and effortlessly track guest attendance for each ceremony.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
           <button
             type="button"
             onClick={loadGuests}
             disabled={loading}
             className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition cursor-pointer"
-            title="Refresh guest list"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
           </button>
+
+          {emailableCount > 0 && (
+            <button
+              type="button"
+              onClick={handleSendBulkEmail}
+              disabled={isSendingBulkEmail}
+              className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs font-bold text-blue-900 hover:bg-blue-100 transition cursor-pointer shadow-2xs disabled:opacity-50"
+              title={`Email all ${emailableCount} guests with email addresses`}
+            >
+              {isSendingBulkEmail ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="h-3.5 w-3.5 text-blue-700" />
+              )}
+              Bulk Email ({emailableCount})
+            </button>
+          )}
 
           <button
             type="button"
@@ -463,7 +557,6 @@ export const GuestManager: React.FC = () => {
             type="button"
             onClick={handleExportGuests}
             className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition cursor-pointer"
-            title="Export full list to Excel (.xlsx)"
           >
             <Download className="h-3.5 w-3.5" /> Export Excel
           </button>
@@ -476,7 +569,7 @@ export const GuestManager: React.FC = () => {
           <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="Search by name, member, or token..."
+            placeholder="Search by name, email, member, or token..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full rounded-xl border border-amber-900/15 bg-white py-2.5 pr-4 pl-10 text-xs text-slate-800 outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20 shadow-2xs"
@@ -547,12 +640,20 @@ export const GuestManager: React.FC = () => {
                         <div className="font-serif text-sm font-bold text-[#231C18]">
                           {g.name}
                         </div>
+                        {g.email && (
+                          <div className="text-[11px] text-blue-700 font-medium flex items-center gap-1 mt-0.5">
+                            <Mail className="h-3 w-3 shrink-0" />
+                            <span>{g.email}</span>
+                          </div>
+                        )}
                         <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className={`text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.2 rounded ${
-                            g.type === "FAMILY"
-                              ? "bg-purple-50 text-purple-700 border border-purple-200/50"
-                              : "bg-blue-50 text-blue-700 border border-blue-200/50"
-                          }`}>
+                          <span
+                            className={`text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.2 rounded ${
+                              g.type === "FAMILY"
+                                ? "bg-purple-50 text-purple-700 border border-purple-200/50"
+                                : "bg-blue-50 text-blue-700 border border-blue-200/50"
+                            }`}
+                          >
                             {g.type}
                           </span>
                           {g.members && g.members.length > 0 && (
@@ -596,7 +697,6 @@ export const GuestManager: React.FC = () => {
                             type="button"
                             onClick={() => handleCopyLink(g.token, link)}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-900/15 bg-white text-[11px] font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-900 transition cursor-pointer shadow-2xs"
-                            title="Copy link"
                           >
                             {copiedToken === g.token ? (
                               <>
@@ -654,21 +754,37 @@ export const GuestManager: React.FC = () => {
                               ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                               : "bg-slate-100 text-slate-500 border border-slate-200"
                           }`}
-                          title="Click to enable or disable link"
                         >
                           {g.status}
                         </button>
                       </td>
 
                       <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {g.email && (
+                            <button
+                              type="button"
+                              onClick={() => handleSendSingleEmail(g)}
+                              disabled={sendingEmailId === g.id}
+                              className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-2.5 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-blue-700 transition cursor-pointer disabled:opacity-50"
+                              title={`Send Email Invitation to ${g.email}`}
+                            >
+                              {sendingEmailId === g.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Mail className="h-3.5 w-3.5" />
+                              )}
+                              Email
+                            </button>
+                          )}
+
                           <a
                             href={`https://wa.me/?text=${encodeURIComponent(
                               `Namaste ${g.name}! With immense joy, Chandrika & Xudong invite you to celebrate their wedding ceremonies in Gurugram.\n\nPlease view your personalized invitation and RSVP here:\n${link}`
                             )}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700 transition"
+                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700 transition"
                             title="Share invitation via WhatsApp"
                           >
                             <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
@@ -696,27 +812,26 @@ export const GuestManager: React.FC = () => {
       {/* Modal 1: Add Single Guest */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl dark:bg-slate-800">
-            <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-700">
+          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
+            <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <UserPlus className="h-5 w-5 text-amber-600" />
-                <h3 className="font-serif text-xl font-bold italic text-slate-900 dark:text-white">
+                <h3 className="font-serif text-xl font-bold italic text-slate-900">
                   Add Guest / Family Invitation
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}
-                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             <form onSubmit={handleAddGuestSubmit} className="space-y-4">
-              {/* Guest / Family Name */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                   Guest / Family Name *
                 </label>
                 <input
@@ -725,13 +840,25 @@ export const GuestManager: React.FC = () => {
                   value={guestName}
                   onChange={(e) => setGuestName(e.target.value)}
                   placeholder="e.g. Sharma Family or Dr. Rahul Verma"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm outline-none focus:ring-2 focus:ring-amber-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
 
-              {/* Invitation Type */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                  Email Address (Optional — enables 1-Click Email Invite)
+                </label>
+                <input
+                  type="email"
+                  value={guestEmail}
+                  onChange={(e) => setGuestEmail(e.target.value)}
+                  placeholder="e.g. sharma.family@example.com"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                   Invitation Type
                 </label>
                 <div className="grid grid-cols-2 gap-3">
@@ -740,8 +867,8 @@ export const GuestManager: React.FC = () => {
                     onClick={() => setGuestType("FAMILY")}
                     className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                       guestType === "FAMILY"
-                        ? "border-amber-600 bg-amber-50/60 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 font-bold"
-                        : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                        ? "border-amber-600 bg-amber-50/60 text-amber-900 font-bold"
+                        : "border-slate-200 text-slate-600"
                     }`}
                   >
                     <p className="text-xs">Family Invitation</p>
@@ -753,8 +880,8 @@ export const GuestManager: React.FC = () => {
                     onClick={() => setGuestType("INDIVIDUAL")}
                     className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                       guestType === "INDIVIDUAL"
-                        ? "border-amber-600 bg-amber-50/60 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 font-bold"
-                        : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                        ? "border-amber-600 bg-amber-50/60 text-amber-900 font-bold"
+                        : "border-slate-200 text-slate-600"
                     }`}
                   >
                     <p className="text-xs">Individual Guest</p>
@@ -763,11 +890,10 @@ export const GuestManager: React.FC = () => {
                 </div>
               </div>
 
-              {/* Family Members Inputs */}
               {guestType === "FAMILY" && (
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-700 dark:bg-slate-900/50 space-y-2">
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 space-y-2">
                   <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    <label className="text-xs font-bold text-slate-700">
                       Family Members:
                     </label>
                     <button
@@ -790,7 +916,7 @@ export const GuestManager: React.FC = () => {
                           setMembers(updated);
                         }}
                         placeholder={`Member #${index + 1} name`}
-                        className="flex-1 rounded-xl border border-slate-200 bg-white p-2.5 text-xs outline-none focus:ring-2 focus:ring-amber-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        className="flex-1 rounded-xl border border-slate-200 bg-white p-2.5 text-xs outline-none focus:ring-2 focus:ring-amber-500"
                       />
                       {members.length > 1 && (
                         <button
@@ -806,22 +932,21 @@ export const GuestManager: React.FC = () => {
                 </div>
               )}
 
-              {/* Allowed Ceremonies Checkboxes */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                   Invited Ceremonies (Itinerary Access)
                 </label>
                 <div className="space-y-2">
                   {[
-                    { id: "MEHENDI", label: "Mehendi Ceremony (Sun, 14 Feb 2027)" },
-                    { id: "HALDI", label: "Haldi Ceremony (Mon, 15 Feb Morning)" },
-                    { id: "WEDDING", label: "Wedding Ceremony & Pheras (Mon, 15 Feb Evening)" },
+                    { id: "MEHENDI", label: "Mehendi Ceremony (Sun, 14 Feb • 4:00 PM onwards)" },
+                    { id: "HALDI", label: "Haldi Ceremony (Mon, 15 Feb • 9:00 AM onwards)" },
+                    { id: "WEDDING", label: "Wedding Ceremony (Mon, 15 Feb • 3:00 PM – 10:00 PM)" },
                   ].map((ceremony) => {
                     const isChecked = allowedEvents.includes(ceremony.id);
                     return (
                       <label
                         key={ceremony.id}
-                        className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-750 cursor-pointer text-xs"
+                        className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs"
                       >
                         <input
                           type="checkbox"
@@ -835,21 +960,18 @@ export const GuestManager: React.FC = () => {
                           }}
                           className="h-4 w-4 accent-amber-600 rounded"
                         />
-                        <span className="font-medium text-slate-800 dark:text-slate-200">
-                          {ceremony.label}
-                        </span>
+                        <span className="font-medium text-slate-800">{ceremony.label}</span>
                       </label>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Submit Buttons */}
               <div className="flex justify-end gap-3 pt-3">
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 cursor-pointer"
+                  className="rounded-xl border border-slate-200 px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -870,47 +992,45 @@ export const GuestManager: React.FC = () => {
       {/* Modal 2: Bulk Upload Excel */}
       {isBulkModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl dark:bg-slate-800">
-            <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-700">
+          <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
+            <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="h-5 w-5 text-amber-600" />
-                <h3 className="font-serif text-xl font-bold italic text-slate-900 dark:text-white">
+                <h3 className="font-serif text-xl font-bold italic text-slate-900">
                   Bulk Upload Guests via Excel (.xlsx)
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsBulkModalOpen(false)}
-                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             <div className="space-y-4">
-              {/* Template Download Prompt */}
-              <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-800/40 flex items-center justify-between gap-4">
+              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200/60 flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                  <p className="text-xs font-bold text-amber-900">
                     Need the Excel template format?
                   </p>
-                  <p className="text-[11px] text-amber-700/80 dark:text-amber-300/80">
-                    Columns: Name, Type (Family/Individual), Members, Events
+                  <p className="text-[11px] text-amber-700/80">
+                    Columns: Name, Email, Type (Family/Individual), Members, Events
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleDownloadTemplate}
-                  className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-300 text-xs font-bold text-amber-800 dark:text-amber-300 shadow-xs hover:bg-amber-100 transition cursor-pointer"
+                  className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-amber-300 text-xs font-bold text-amber-800 shadow-xs hover:bg-amber-100 transition cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" /> Download Template
                 </button>
               </div>
 
-              {/* Upload Dropzone */}
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="rounded-2xl border-2 border-dashed border-slate-300 p-8 text-center hover:border-amber-500 hover:bg-slate-50/50 dark:border-slate-600 dark:hover:bg-slate-750 transition cursor-pointer"
+                className="rounded-2xl border-2 border-dashed border-slate-300 p-8 text-center hover:border-amber-500 hover:bg-slate-50/50 transition cursor-pointer"
               >
                 <input
                   type="file"
@@ -920,26 +1040,25 @@ export const GuestManager: React.FC = () => {
                   className="hidden"
                 />
                 <Upload className="mx-auto h-10 w-10 text-amber-600" />
-                <p className="mt-2 text-xs font-bold text-slate-700 dark:text-slate-300">
+                <p className="mt-2 text-xs font-bold text-slate-700">
                   {bulkFileName ? bulkFileName : "Click or drag & drop Excel (.xlsx or .csv) file here"}
                 </p>
                 <p className="text-[10px] text-slate-400 mt-1">Supports standard Excel worksheets</p>
               </div>
 
-              {/* Preview parsed rows */}
               {bulkParsed.length > 0 && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    <p className="text-xs font-bold text-slate-700">
                       Parsed {bulkParsed.length} Guests Ready to Import:
                     </p>
                   </div>
-                  <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/50 p-2 text-xs dark:border-slate-700 dark:bg-slate-900/50">
-                    <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/50 p-2 text-xs">
+                    <ul className="divide-y divide-slate-100">
                       {bulkParsed.slice(0, 10).map((row, i) => (
                         <li key={i} className="py-1.5 px-2 flex items-center justify-between">
-                          <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
-                            {row.name} ({row.type})
+                          <span className="font-bold text-slate-800 truncate">
+                            {row.name} ({row.type}) {row.email ? `• ${row.email}` : ""}
                           </span>
                           <span className="text-[10px] text-slate-400 shrink-0">
                             {row.members?.length ? `${row.members.length} members` : "1 pax"}
@@ -956,12 +1075,11 @@ export const GuestManager: React.FC = () => {
                 </div>
               )}
 
-              {/* Modal Actions */}
               <div className="flex justify-end gap-3 pt-3">
                 <button
                   type="button"
                   onClick={() => setIsBulkModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 cursor-pointer"
+                  className="rounded-xl border border-slate-200 px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
                 >
                   Cancel
                 </button>

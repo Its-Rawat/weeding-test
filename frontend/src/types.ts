@@ -12,6 +12,11 @@ export interface RSVP {
   attendance: AttendanceStatus;
   guest_count: number;
   message?: string;
+  token?: string;
+  requested_events?: string[] | string;
+  approved_events?: string[] | string;
+  approval_status?: "PENDING_APPROVAL" | "APPROVED" | "DECLINED";
+  reviewed_at?: string;
   created_at: string;
 }
 

@@ -132,7 +132,7 @@ const MusicPlayer: React.FC<{ url: string }> = ({ url }) => {
     <audio
       ref={audioRef}
       loop
-      preload="metadata"
+      preload="none"
       className="hidden"
     />
   );

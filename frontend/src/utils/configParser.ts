@@ -5,16 +5,16 @@ export const DEFAULT_CEREMONIES: CelebrationEvent[] = [
     id: 1,
     key: "MEHENDI",
     title: "Mehendi Ceremony",
-    subtitle: "Adorning hands with henna, music & sweet celebration",
+    subtitle: "Henna, folk music & celebration",
     dayDate: "Sunday, 14 February 2027",
-    time: "04:00 PM onwards",
-    venueName: "Royal Courtyard, The Club International",
+    time: "4:00 PM onwards",
+    venueName: "The Club International",
     venueAddress: "The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)",
     dressCode: "Vibrant Mehndi Greens & Pastel Florals",
-    desc: "Welcoming our beloved guests as Chandrika adorns bridal henna, accompanied by live folk rhythms, traditional bangles artisan, and gourmet chaat stations.",
+    desc: "Welcoming our beloved guests as Chandrika adorns bridal henna, accompanied by live folk rhythms and festive celebrations.",
     illustration: "🌿",
     startIso: "2027-02-14T16:00:00+05:30",
-    endIso: "2027-02-14T20:00:00+05:30",
+    endIso: "2027-02-14T21:00:00+05:30",
   },
   {
     id: 2,
@@ -22,14 +22,14 @@ export const DEFAULT_CEREMONIES: CelebrationEvent[] = [
     title: "Haldi Ceremony",
     subtitle: "A splash of sunshine, laughter & turmeric blessings",
     dayDate: "Monday, 15 February 2027",
-    time: "10:00 AM onwards",
-    venueName: "Poolside Pavilion, The Club International",
+    time: "9:00 AM onwards",
+    venueName: "The Club International",
     venueAddress: "The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)",
     dressCode: "Sunny Yellows, Ochre & Marigold Orange",
-    desc: "An auspicious ceremony of turmeric paste blessings for Chandrika & Xudong, accompanied by celebratory dhol beats and a shower of fresh marigold and rose petals.",
+    desc: "An auspicious ceremony of turmeric paste blessings for Chandrika & Xudong, accompanied by joyful rhythms and floral showers.",
     illustration: "🌼",
-    startIso: "2027-02-15T10:00:00+05:30",
-    endIso: "2027-02-15T13:00:00+05:30",
+    startIso: "2027-02-15T09:00:00+05:30",
+    endIso: "2027-02-15T12:30:00+05:30",
   },
   {
     id: 3,
@@ -37,13 +37,13 @@ export const DEFAULT_CEREMONIES: CelebrationEvent[] = [
     title: "Wedding Ceremony",
     subtitle: "The auspicious vows of love under the grand mandap",
     dayDate: "Monday, 15 February 2027",
-    time: "Baraat: 07:00 PM • Ceremony: 08:30 PM",
-    venueName: "The Grand Mandap, The Club International",
+    time: "3:00 PM – 10:00 PM",
+    venueName: "The Club International",
     venueAddress: "The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)",
     dressCode: "Traditional Banarasi Silks & Regal Sherwanis",
-    desc: "Xudong arrives with joyful baraat procession, followed by Chandrika's grand bridal entrance and wedding vows under the grand mandap.",
+    desc: "From 3:00 PM onwards till 10:00 PM at The Club International — celebrating our wedding vows with family and friends.",
     illustration: "👑",
-    startIso: "2027-02-15T19:00:00+05:30",
+    startIso: "2027-02-15T15:00:00+05:30",
     endIso: "2027-02-15T22:00:00+05:30",
   },
 ];
@@ -51,51 +51,45 @@ export const DEFAULT_CEREMONIES: CelebrationEvent[] = [
 export const DEFAULT_STORY_SLIDES: StorySlide[] = [
   {
     image: "/couple/snow_winter.jpg",
-    chapter: "Chapter 01",
-    title: "The Snowy Trails",
-    subtitle: "Where our journey began",
-    caption:
-      "Wrapped in winter warmth, shared laughter, and quiet pine trees that witnessed the start of our story.",
+    chapter: "",
+    title: "Chandrika & Xudong",
+    subtitle: "Moments in Love",
+    caption: "",
   },
   {
     image: "/couple/tuktuk_candid.jpg",
-    chapter: "Chapter 02",
-    title: "Joy & Sweet Laughter",
-    subtitle: "Finding magic in simple moments",
-    caption:
-      "From fun rickshaw rides to late-night chats, every ordinary day turned into an extraordinary memory.",
+    chapter: "",
+    title: "Chandrika & Xudong",
+    subtitle: "Moments in Love",
+    caption: "",
   },
   {
     image: "/couple/travel_fun.jpg",
-    chapter: "Chapter 03",
-    title: "Adventures Near & Far",
-    subtitle: "Exploring the world together",
-    caption:
-      "Hand in hand through sunny skies and new horizons, discovering that home is wherever we are together.",
+    chapter: "",
+    title: "Chandrika & Xudong",
+    subtitle: "Moments in Love",
+    caption: "",
   },
   {
     image: "/couple/proposal_story.jpg",
-    chapter: "Chapter 04",
-    title: "Under Tropical Stars",
-    subtitle: "The proposal on the bridge",
-    caption:
-      "A knee on the wooden bridge, a box opened under the palms, and a question straight from the heart.",
+    chapter: "",
+    title: "Chandrika & Xudong",
+    subtitle: "Moments in Love",
+    caption: "",
   },
   {
     image: "/couple/ring_reveal.jpg",
-    chapter: "Chapter 05",
-    title: "She Said YES!",
-    subtitle: "A lifetime promise begins",
-    caption:
-      "With tears of pure happiness, glowing lanterns, and full hearts ready to spend forever as one.",
+    chapter: "",
+    title: "Chandrika & Xudong",
+    subtitle: "Moments in Love",
+    caption: "",
   },
   {
     image: "/couple/formal_portrait.jpg",
-    chapter: "Chapter 06",
-    title: "Stepping Into Forever",
-    subtitle: "Under the Holy Mandap",
-    caption:
-      "Chandrika & Xudong warmly welcome you to celebrate their wedding nuptials on February 14 & 15, 2027 in Gurugram.",
+    chapter: "",
+    title: "Chandrika & Xudong",
+    subtitle: "14 & 15 February 2027",
+    caption: "",
   },
 ];
 
@@ -118,7 +112,7 @@ export const DEFAULT_PLAYLIST_TRACKS: TrackItem[] = [
     poster: "/couple/proposal_story.jpg",
     src: "https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3",
     mainColor: "#8C1D24",
-    tag: "The Proposal",
+    tag: "Forever Together",
   },
   {
     id: "track-3",
@@ -128,7 +122,7 @@ export const DEFAULT_PLAYLIST_TRACKS: TrackItem[] = [
     poster: "/couple/ring_reveal.jpg",
     src: "https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3",
     mainColor: "#B38E38",
-    tag: "Ring Reveal",
+    tag: "Starlight Night",
   },
   {
     id: "track-4",
@@ -158,7 +152,7 @@ export const DEFAULT_PLAYLIST_TRACKS: TrackItem[] = [
     poster: "/couple/tuktuk_candid.jpg",
     src: "https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3",
     mainColor: "#E11D48",
-    tag: "TukTuk Candid",
+    tag: "Candid Moments",
   },
 ];
 
@@ -173,10 +167,10 @@ export function parseConfig(raw: Record<string, string>): AppConfig {
   };
 
   const ceremonyTimings = {
-    baraat: raw.TIME_BARAAT || "07:00 PM",
-    wedding: raw.TIME_WEDDING || "08:30 PM",
-    haldi: raw.TIME_HALDI || "10:00 AM onwards",
-    mehendi: raw.TIME_MEHENDI || "04:00 PM onwards",
+    baraat: raw.TIME_BARAAT || "",
+    wedding: raw.TIME_WEDDING || "3:00 PM – 10:00 PM",
+    haldi: raw.TIME_HALDI || "9:00 AM onwards",
+    mehendi: raw.TIME_MEHENDI || "4:00 PM onwards",
   };
 
   const parsedCeremonies = parseJson<CelebrationEvent[]>(raw.CELEBRATIONS, DEFAULT_CEREMONIES);
@@ -185,23 +179,44 @@ export function parseConfig(raw: Record<string, string>): AppConfig {
       ? parsedCeremonies
       : DEFAULT_CEREMONIES;
 
+  const sharedVenueName = raw.VENUE_NAME || "The Club International";
+  const sharedVenueAddress =
+    raw.VENUE_ADDRESS ||
+    "The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)";
+
   const celebrations = baseCeremonies.map((c) => {
     const upper = (c.key || c.title || "").toUpperCase();
     if (upper.includes("MEH")) {
-      return { ...c, time: ceremonyTimings.mehendi };
+      return {
+        ...c,
+        venueName: sharedVenueName,
+        venueAddress: sharedVenueAddress,
+        time: ceremonyTimings.mehendi,
+      };
     }
     if (upper.includes("HALD")) {
-      return { ...c, time: ceremonyTimings.haldi };
+      return {
+        ...c,
+        venueName: sharedVenueName,
+        venueAddress: sharedVenueAddress,
+        time: ceremonyTimings.haldi,
+      };
     }
     if (upper.includes("WED")) {
       return {
         ...c,
-        baraatTime: ceremonyTimings.baraat,
-        weddingTime: ceremonyTimings.wedding,
-        time: `Baraat: ${ceremonyTimings.baraat} • Ceremony: ${ceremonyTimings.wedding}`,
+        venueName: sharedVenueName,
+        venueAddress: sharedVenueAddress,
+        time: ceremonyTimings.wedding,
+        startIso: raw.AKAD_ISO_START || "2027-02-15T15:00:00+05:30",
+        endIso: raw.AKAD_ISO_END || "2027-02-15T22:00:00+05:30",
       };
     }
-    return c;
+    return {
+      ...c,
+      venueName: sharedVenueName,
+      venueAddress: sharedVenueAddress,
+    };
   });
 
   const parsedSlides = parseJson<StorySlide[]>(raw.STORY_SLIDES, DEFAULT_STORY_SLIDES);
@@ -234,35 +249,29 @@ export function parseConfig(raw: Record<string, string>): AppConfig {
       },
     },
     venue: {
-      name: raw.VENUE_NAME ?? "",
-      address: raw.VENUE_ADDRESS ?? "",
+      name: sharedVenueName,
+      address: sharedVenueAddress,
       latitude: parseFloat(raw.VENUE_LAT ?? "0"),
       longitude: parseFloat(raw.VENUE_LNG ?? "0"),
     },
     events: {
       akad: {
-        title: raw.AKAD_TITLE ?? "Akad Nikah",
+        title: raw.AKAD_TITLE ?? "Wedding Ceremony",
         day: raw.AKAD_DAY ?? "",
         date: raw.AKAD_DATE ?? "",
         startTime: raw.AKAD_START ?? "",
         endTime: raw.AKAD_END ?? "",
-        startDateTime: new Date(
-          raw.AKAD_ISO_START ?? "2025-01-01T08:00:00+07:00"
-        ),
-        endDateTime: new Date(raw.AKAD_ISO_END ?? "2025-01-01T10:00:00+07:00"),
+        startDateTime: new Date(raw.AKAD_ISO_START ?? "2027-02-15T15:00:00+05:30"),
+        endDateTime: new Date(raw.AKAD_ISO_END ?? "2027-02-15T22:00:00+05:30"),
       },
       resepsi: {
-        title: raw.RESEPSI_TITLE ?? "Resepsi",
+        title: raw.RESEPSI_TITLE ?? "Reception",
         day: raw.RESEPSI_DAY ?? "",
         date: raw.RESEPSI_DATE ?? "",
         startTime: raw.RESEPSI_START ?? "",
         endTime: raw.RESEPSI_END ?? "",
-        startDateTime: new Date(
-          raw.RESEPSI_ISO_START ?? "2025-01-01T11:00:00+07:00"
-        ),
-        endDateTime: new Date(
-          raw.RESEPSI_ISO_END ?? "2025-01-01T14:00:00+07:00"
-        ),
+        startDateTime: new Date(raw.RESEPSI_ISO_START ?? "2027-02-15T15:00:00+05:30"),
+        endDateTime: new Date(raw.RESEPSI_ISO_END ?? "2027-02-15T22:00:00+05:30"),
       },
     },
     hero: {

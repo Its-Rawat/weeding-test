@@ -2,7 +2,7 @@ import React from "react";
 import type { AppConfig, CelebrationEvent } from "../types";
 import { DEFAULT_CEREMONIES } from "../utils/configParser";
 import { generateGoogleCalendarUrl } from "../utils/calendarUtils";
-import { Link001, Link003 } from "./ui/skiper-ui/skiper40";
+import { ChevronDown, MapPin, CalendarPlus } from "lucide-react";
 
 interface EventDetailsProps {
   config: AppConfig;
@@ -18,31 +18,7 @@ const normalizeEvent = (e: string): string => {
   return upper;
 };
 
-const cleanEventTitle = (title: string, isWedding: boolean, isMultiEvent: boolean) => {
-  if (isWedding) {
-    if (!isMultiEvent) return "Our Wedding Ceremony";
-    return "Wedding Ceremony";
-  }
-  return title.replace(/\s*\(.*(Phera|Sacred).*\)/gi, "").trim();
-};
-
-const cleanEventSubtitle = (subtitle: string, isWedding: boolean) => {
-  if (isWedding) {
-    return "Baraat • Wedding Nuptials";
-  }
-  return subtitle.replace(/sacred pheras/gi, "wedding ceremony").replace(/pheras/gi, "ceremony").trim();
-};
-
-const getEventBadge = (key: string, index: number) => {
-  const upper = key.toUpperCase();
-  if (upper.includes("MEH")) return "🌿 Ceremony 01 • Mehendi";
-  if (upper.includes("HALD")) return "🌼 Ceremony 02 • Haldi";
-  if (upper.includes("WED")) return "👑 Ceremony 03 • Wedding Ceremony";
-  return `✨ Celebration 0${index + 1}`;
-};
-
 const EventDetails: React.FC<EventDetailsProps> = ({ config, allowedEvents, guestName }) => {
-  // DB-driven celebrations with fallback
   const ceremonies: CelebrationEvent[] =
     config.celebrations && config.celebrations.length > 0
       ? config.celebrations
@@ -53,338 +29,224 @@ const EventDetails: React.FC<EventDetailsProps> = ({ config, allowedEvents, gues
       ? allowedEvents.map(normalizeEvent)
       : null;
 
-  // If user enters with a personalized RSVP token with restricted allowedEvents, show only their allowed ceremonies.
-  // On root endpoint / general invitation (https://chandrikawedsxudong.com/), show all ceremonies (Mehendi, Haldi, Wedding) in the compact tabs!
+  // Preserve guest-specific filtering if a personalized token restricts functions
   const displayCeremonies =
     normalizedAllowed && normalizedAllowed.length > 0
       ? ceremonies.filter((c) => normalizedAllowed.includes(c.key))
       : ceremonies;
 
-  const [activeTabIndex, setActiveTabIndex] = React.useState(0);
-  const [slideDirection, setSlideDirection] = React.useState<"right" | "left">("right");
-  const [dragOffset, setDragOffset] = React.useState(0);
-  const [isDragging, setIsDragging] = React.useState(false);
-  const touchStartXRef = React.useRef(0);
-  const touchStartYRef = React.useRef(0);
+  const venueName = config.venue?.name?.trim() || "The Club International";
+  const venueAddress =
+    config.venue?.address?.trim() ||
+    "The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon";
 
-  const goToTab = (newIndex: number) => {
-    if (newIndex === activeTabIndex || newIndex < 0 || newIndex >= displayCeremonies.length) return;
-    setSlideDirection(newIndex > activeTabIndex ? "right" : "left");
-    setActiveTabIndex(newIndex);
-  };
-
-  const handleAddToCalendar = (evt: CelebrationEvent) => {
-    const isWedding =
-      evt.key === "WEDDING" ||
-      evt.title.toLowerCase().includes("wedding");
-    const title = isWedding ? "Wedding Ceremony" : evt.title.replace(/\s*\(.*(Phera|Sacred).*\)/gi, "").trim();
+  const handleAddToCalendar = (evt: CelebrationEvent, title: string, description: string) => {
     const calendarEvent = {
       title: `Chandrika & Xudong Wedding: ${title}`,
-      description: `${evt.subtitle.replace(/sacred pheras/gi, "wedding ceremony").replace(/pheras/gi, "ceremony")}\nVenue: ${evt.venueName}`,
-      location: `${evt.venueName}, ${evt.venueAddress}`,
+      description: `${description}\nVenue: ${venueName}`,
+      location: `${venueName}, ${venueAddress}`,
       startTime: new Date(evt.startIso),
       endTime: new Date(evt.endIso),
     };
     window.open(generateGoogleCalendarUrl(calendarEvent), "_blank");
   };
 
-  const isMultiEvent = displayCeremonies.length > 1;
-
-  // Modern physical touch swipe support with live drag feedback
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length > 0) {
-      touchStartXRef.current = e.touches[0].clientX;
-      touchStartYRef.current = e.touches[0].clientY;
-      setIsDragging(true);
-    }
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (!isDragging || e.touches.length === 0) return;
-    const currentX = e.touches[0].clientX;
-    const currentY = e.touches[0].clientY;
-    const diffX = currentX - touchStartXRef.current;
-    const diffY = currentY - touchStartYRef.current;
-
-    // If gesture is mostly vertical, let normal page scrolling take precedence
-    if (Math.abs(diffY) > Math.abs(diffX) * 1.2 && Math.abs(diffX) < 15) {
-      return;
-    }
-
-    // Apply elastic resistance at boundary ends
-    let offset = diffX;
-    if (
-      (activeTabIndex === 0 && diffX > 0) ||
-      (activeTabIndex === displayCeremonies.length - 1 && diffX < 0)
-    ) {
-      offset = diffX * 0.35;
-    }
-    setDragOffset(offset);
-  };
-
-  const handleTouchEnd = () => {
-    setIsDragging(false);
-    const threshold = 35;
-    if (dragOffset < -threshold && activeTabIndex < displayCeremonies.length - 1) {
-      goToTab(activeTabIndex + 1);
-    } else if (dragOffset > threshold && activeTabIndex > 0) {
-      goToTab(activeTabIndex - 1);
-    }
-    setDragOffset(0);
-  };
-
-  // Helper to render a ceremony article with huge modern typography & minimal clutter
-  const renderCeremony = (evt: CelebrationEvent, index: number, isSingleView: boolean) => {
-    const isWedding =
-      evt.key === "WEDDING" ||
-      evt.title.toLowerCase().includes("wedding");
-    const isMehendi = evt.key === "MEHENDI" || evt.title.toLowerCase().includes("mehendi");
-    const isHaldi = evt.key === "HALDI" || evt.title.toLowerCase().includes("haldi");
-
-    const ceremonyShortTitle = isWedding ? "Wedding" : isHaldi ? "Haldi" : "Mehendi";
-    const venueShort = evt.venueName.includes("The Club")
-      ? "The Club International, Gurugram"
-      : `${evt.venueName}, Gurugram`;
-
-    // Dynamic Admin-Configurable Timings with fallbacks
-    const baraatTime = config.ceremonyTimings?.baraat || evt.baraatTime || "07:00 PM";
-    const weddingTime = config.ceremonyTimings?.wedding || evt.weddingTime || "08:30 PM";
-    const haldiTime = config.ceremonyTimings?.haldi || (isHaldi ? evt.time : "10:00 AM onwards");
-    const mehendiTime = config.ceremonyTimings?.mehendi || (isMehendi ? evt.time : "04:00 PM onwards");
-
-    const accentColor = isHaldi
-      ? "text-[#D97706] dark:text-[#FBBF24]"
-      : isMehendi
-      ? "text-[#DB2777] dark:text-[#F472B6]"
-      : "text-[#E11D48] dark:text-[#FB7185]";
-
-    return (
-      <article
-        key={evt.id}
-        className="w-full text-center py-2 space-y-6 sm:space-y-8"
-      >
-        {/* 1. HUGE MODERN EDITORIAL TITLE & DATE */}
-        <div className="space-y-1.5">
-          <p className="text-[11px] sm:text-xs font-sans font-bold uppercase tracking-[0.3em] text-[#8C6B1C] dark:text-[#D4AF37]">
-            {evt.dayDate}
-          </p>
-          <h3 className="text-6xl sm:text-7xl md:text-8xl lg:text-9xl font-serif font-light text-[#191410] dark:text-[#FAF5EB] tracking-tight leading-none drop-shadow-xs">
-            {ceremonyShortTitle}
-          </h3>
-        </div>
-
-        {/* 2. HUGE MODERN TIMINGS (MINIMALIST AXIS) */}
-        <div className="py-5 sm:py-7 border-y border-pink-100/80 dark:border-white/10">
-          {isWedding ? (
-            <div className="flex items-center justify-center gap-6 sm:gap-14">
-              <div className="text-center">
-                <span className="text-[10px] sm:text-[11px] font-sans font-semibold uppercase tracking-[0.25em] text-stone-500 dark:text-stone-400 block mb-1">
-                  Baraat
-                </span>
-                <p className="text-4xl sm:text-6xl md:text-7xl font-serif font-light text-[#191410] dark:text-[#FAF5EB] tracking-tight">
-                  {baraatTime}
-                </p>
-              </div>
-
-              <div className="h-10 sm:h-16 w-[1px] bg-pink-200/70 dark:bg-white/15" />
-
-              <div className="text-center">
-                <span className="text-[10px] sm:text-[11px] font-sans font-semibold uppercase tracking-[0.25em] text-[#E11D48] dark:text-[#FB7185] block mb-1">
-                  Ceremony
-                </span>
-                <p className="text-4xl sm:text-6xl md:text-7xl font-serif font-light text-[#E11D48] dark:text-[#FB7185] tracking-tight">
-                  {weddingTime}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="text-center">
-              <p className={`text-5xl sm:text-7xl md:text-8xl font-serif font-light tracking-tight leading-none ${accentColor}`}>
-                {isHaldi ? haldiTime : isMehendi ? mehendiTime : evt.time}
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* 3. MINIMAL DESTINATION & SLEEK ACTION PILLS */}
-        <div className="space-y-4 max-w-md mx-auto">
-          <p className="text-sm sm:text-base font-serif italic text-stone-600 dark:text-stone-300">
-            {venueShort}
-          </p>
-
-          <div className="flex items-center justify-center gap-3 pt-1">
-            <button
-              onClick={() => handleAddToCalendar(evt)}
-              className="px-4 py-2 rounded-full border border-pink-200/80 dark:border-white/15 bg-white/90 dark:bg-white/5 hover:border-pink-300 dark:hover:border-white/30 text-[10.5px] font-sans font-bold uppercase tracking-wider text-[#191410] dark:text-[#FAF5EB] shadow-xs hover:shadow-sm transition-all cursor-pointer active:scale-95"
-            >
-              + Add to Calendar
-            </button>
-            <a
-              href={`https://maps.google.com/?q=${encodeURIComponent(evt.venueName + " " + evt.venueAddress)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-4 py-2 rounded-full border border-amber-200/80 dark:border-white/15 bg-white/90 dark:bg-white/5 hover:border-amber-300 dark:hover:border-white/30 text-[10.5px] font-sans font-bold uppercase tracking-wider text-[#D97706] dark:text-[#FBBF24] shadow-xs hover:shadow-sm transition-all cursor-pointer active:scale-95"
-            >
-              View Map ↗
-            </a>
-          </div>
-        </div>
-      </article>
-    );
-  };
-
-  const activeCeremony = displayCeremonies[activeTabIndex] || displayCeremonies[0];
-
   return (
-    <section
-      id="event"
-      className="relative py-14 sm:py-20 px-4 sm:px-8 bg-[#FAF5EB] dark:bg-darkBg overflow-hidden transition-colors duration-1000 select-none"
-    >
-      {/* Editorial Container (Zero cards, zero container boxes, completely seamless) */}
-      <div className="w-full max-w-2xl mx-auto space-y-6 sm:space-y-8 relative z-10">
+    <div id="event" className="relative select-none">
+      {displayCeremonies.map((evt, index) => {
+        const upperKey = (evt.key || evt.title || "").toUpperCase();
+        const isMehendi = upperKey.includes("MEH");
+        const isHaldi = upperKey.includes("HAL");
+        const isWedding = upperKey.includes("WED");
 
-        {/* Minimal Modern Header */}
-        {isMultiEvent && (
-          <header className="text-center space-y-1 pb-1">
-            <span className="text-[10px] sm:text-[11px] font-sans font-bold tracking-[0.35em] uppercase text-[#D97706] dark:text-[#FBBF24]">
-              The Itinerary
-            </span>
-            {guestName && (
-              <p className="text-xs font-serif italic text-[#DB2777] dark:text-[#E5A8AD]">
-                Specially curated for {guestName}
-              </p>
-            )}
-          </header>
-        )}
+        const pageId = isMehendi
+          ? "event-mehendi"
+          : isHaldi
+          ? "event-haldi"
+          : isWedding
+          ? "event-wedding"
+          : `event-${evt.id}`;
 
-        {/* COMPACT VIEW MODE (MODERN FLUID TABS & PHYSICAL SWIPE) */}
-        {isMultiEvent && (
-          <div
-            className="space-y-8"
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
+        const ceremonyShortTitle = isWedding ? "Wedding" : isHaldi ? "Haldi" : "Mehendi";
+        const ceremonySubtitle = isWedding
+          ? "Wedding Nuptials & Celebration"
+          : isHaldi
+          ? "Turmeric Blessings & Sunshine"
+          : "Henna, Folk Music & Celebration";
+
+        const badgeLabel = isMehendi
+          ? "🌿 Celebration 01 • Mehendi"
+          : isHaldi
+          ? "🌼 Celebration 02 • Haldi"
+          : "👑 Celebration 03 • Wedding Ceremony";
+
+        const timingText = isMehendi
+          ? config.ceremonyTimings?.mehendi || evt.time || "4:00 PM onwards"
+          : isHaldi
+          ? config.ceremonyTimings?.haldi || evt.time || "9:00 AM onwards"
+          : config.ceremonyTimings?.wedding || evt.time || "3:00 PM – 10:00 PM";
+
+        const timingDetail = isWedding
+          ? "From 3:00 PM onwards till 10:00 PM"
+          : evt.dayDate;
+
+        const bgClass = isMehendi
+          ? "bg-gradient-to-b from-[#FAF5EB] via-[#FFF9FA] to-[#FAF5EB] dark:from-[#151111] dark:via-[#22151B] dark:to-[#151111]"
+          : isHaldi
+          ? "bg-gradient-to-b from-[#FAF5EB] via-[#FFFDF2] to-[#FAF5EB] dark:from-[#151111] dark:via-[#231B12] dark:to-[#151111]"
+          : "bg-gradient-to-b from-[#FAF5EB] via-[#FFF8F6] to-[#FAF5EB] dark:from-[#151111] dark:via-[#261416] dark:to-[#151111]";
+
+        const accentColor = isHaldi
+          ? "text-[#D97706] dark:text-[#FBBF24]"
+          : isMehendi
+          ? "text-[#DB2777] dark:text-[#F472B6]"
+          : "text-[#8C1D24] dark:text-[#FB7185]";
+
+        const badgeStyle = isHaldi
+          ? "border-amber-300/70 bg-amber-50/90 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-500/30"
+          : isMehendi
+          ? "border-pink-200/80 bg-pink-50/80 text-[#9D174D] dark:bg-pink-950/40 dark:text-pink-200 dark:border-pink-500/30"
+          : "border-[#D4AF37]/60 bg-white/90 text-[#8C1D24] dark:bg-red-950/40 dark:text-rose-200 dark:border-amber-400/30";
+
+        const nextTargetId =
+          index < displayCeremonies.length - 1
+            ? (() => {
+                const next = displayCeremonies[index + 1];
+                const u = (next.key || next.title || "").toUpperCase();
+                if (u.includes("MEH")) return "event-mehendi";
+                if (u.includes("HAL")) return "event-haldi";
+                if (u.includes("WED")) return "event-wedding";
+                return `event-${next.id}`;
+              })()
+            : "rsvp";
+
+        const nextLabel =
+          index < displayCeremonies.length - 1
+            ? `Next: ${
+                (displayCeremonies[index + 1].key || "").includes("HAL")
+                  ? "Haldi"
+                  : (displayCeremonies[index + 1].key || "").includes("WED")
+                  ? "Wedding"
+                  : displayCeremonies[index + 1].title
+              }`
+            : "Confirm Your RSVP";
+
+        return (
+          <section
+            key={evt.id}
+            id={pageId}
+            className={`relative min-h-[82svh] sm:min-h-[88svh] flex flex-col items-center justify-center py-16 sm:py-24 px-5 sm:px-8 border-t border-[#D4AF37]/25 transition-colors duration-700 overflow-hidden ${bgClass}`}
           >
-            {/* Interactive Luxury Segmented Tab Switcher with Golden Crimson Aura */}
-            <div className="flex items-center justify-center gap-1.5 sm:gap-3 p-1 sm:p-1.5 rounded-full bg-[#EFE7D8]/80 dark:bg-white/5 border border-[#D4AF37]/40 shadow-xs w-full max-w-lg sm:max-w-xl mx-auto">
-              {displayCeremonies.map((evt, idx) => {
-                const isActive = idx === activeTabIndex;
-                const label = evt.key === "MEHENDI" ? "Mehendi" : evt.key === "HALDI" ? "Haldi" : "Wedding";
-                const icon = evt.key === "MEHENDI" ? "🌿" : evt.key === "HALDI" ? "🌼" : "👑";
-                const dateShort = evt.key === "MEHENDI" ? "14 Feb" : "15 Feb";
+            {/* Soft Ambient Radial Glow matching the celebration */}
+            <div
+              className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[360px] sm:w-[540px] h-[360px] sm:h-[540px] rounded-full opacity-55"
+              style={{
+                background: isHaldi
+                  ? "radial-gradient(circle, rgba(251,191,36,0.16) 0%, transparent 70%)"
+                  : isMehendi
+                  ? "radial-gradient(circle, rgba(236,72,153,0.14) 0%, transparent 70%)"
+                  : "radial-gradient(circle, rgba(140,29,36,0.14) 0%, transparent 70%)",
+              }}
+            />
 
-                return (
-                  <button
-                    key={evt.id}
-                    onClick={() => goToTab(idx)}
-                    className={`flex-1 py-2 sm:py-2.5 px-2.5 sm:px-5 rounded-full text-xs sm:text-sm font-sans transition-all duration-300 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer relative group whitespace-nowrap ${
-                      isActive
-                        ? (evt.key === "HALDI"
-                            ? "bg-gradient-to-r from-[#F59E0B] via-[#FBBF24] to-[#F59E0B] text-[#78350F] shadow-[0_4px_16px_rgba(245,158,11,0.4)] font-bold scale-[1.02] border border-amber-300"
-                            : evt.key === "MEHENDI"
-                            ? "bg-gradient-to-r from-[#EC4899] via-[#F43F5E] to-[#DB2777] text-white shadow-[0_4px_16px_rgba(236,72,153,0.4)] font-bold scale-[1.02] border border-pink-200"
-                            : "bg-white text-[#9D174D] dark:bg-stone-900 dark:text-[#F472B6] shadow-[0_4px_16px_rgba(244,114,182,0.35)] font-bold scale-[1.02] border-2 border-[#F472B6]")
-                        : "text-[#5A4D43] dark:text-stone-300 font-medium hover:text-[#8C1D24] dark:hover:text-[#D4AF37] hover:bg-black/5 dark:hover:bg-white/5 active:scale-95"
-                    }`}
+            <article className="relative z-10 w-full max-w-2xl mx-auto text-center space-y-6 sm:space-y-8">
+              {/* Dedicated Ceremony Header & Guest Note */}
+              <div className="space-y-3">
+                {index === 0 && (
+                  <p className="text-[10px] sm:text-[11px] font-sans font-bold tracking-[0.35em] uppercase text-[#8C6B1C] dark:text-[#D4AF37]">
+                    The Itinerary {guestName ? `• Specially for ${guestName}` : ""}
+                  </p>
+                )}
+
+                <div>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border text-[11px] font-sans font-bold uppercase tracking-[0.2em] shadow-2xs ${badgeStyle}`}
                   >
-                    <span className="text-sm transition-transform duration-300 group-hover:scale-110">{icon}</span>
-                    <span className="whitespace-nowrap font-medium">{label}</span>
-                    <span className="text-[10.5px] opacity-75 font-normal hidden sm:inline">({dateShort})</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Modern Animated Ceremony Slide (Hardware-accelerated fluid motion) */}
-            <div className="overflow-hidden w-full relative min-h-[360px]">
-              <div
-                key={activeCeremony.id}
-                className={`w-full will-change-transform ${
-                  slideDirection === "right" ? "ceremony-slide-right" : "ceremony-slide-left"
-                }`}
-                style={
-                  isDragging
-                    ? {
-                        transform: `translate3d(${dragOffset}px, 0, 0) scale(${1 - Math.min(0.04, Math.abs(dragOffset) * 0.0003)})`,
-                        transition: "none",
-                      }
-                    : undefined
-                }
-              >
-                {renderCeremony(activeCeremony, activeTabIndex, true)}
+                    {badgeLabel}
+                  </span>
+                </div>
               </div>
-            </div>
 
-            {/* Compact Bottom Navigation: Prev / Next + Liquid Dot Indicators */}
-            <div className="pt-2 space-y-3">
-              <div className="flex items-center justify-between border-t border-pink-100 dark:border-white/10 max-w-md mx-auto pt-4 text-xs uppercase font-sans tracking-wider">
-                <button
-                  onClick={() => goToTab(activeTabIndex - 1)}
-                  disabled={activeTabIndex === 0}
-                  className="px-3.5 py-1.5 rounded-full text-[#8C1D24] dark:text-[#D4AF37] disabled:opacity-20 disabled:pointer-events-none hover:bg-black/5 dark:hover:bg-white/5 transition-all flex items-center gap-1.5 cursor-pointer font-bold active:scale-95"
+              {/* Date + Grand Title */}
+              <div className="space-y-2">
+                <p className="text-xs sm:text-sm font-sans font-bold uppercase tracking-[0.28em] text-[#8C6B1C] dark:text-[#D4AF37]">
+                  {evt.dayDate}
+                </p>
+                <h2 className="text-6xl sm:text-7xl md:text-8xl font-serif font-light text-[#191410] dark:text-[#FAF5EB] tracking-tight leading-none">
+                  {ceremonyShortTitle}
+                </h2>
+                <p className="font-serif italic text-sm sm:text-base text-stone-600 dark:text-stone-300">
+                  {ceremonySubtitle}
+                </p>
+              </div>
+
+              {/* Hero Timing Stage */}
+              <div className="py-6 sm:py-8 border-y border-[#D4AF37]/30 dark:border-white/10">
+                <span className="text-[10px] font-sans font-bold uppercase tracking-[0.3em] text-stone-500 dark:text-stone-400 block mb-2">
+                  Timing
+                </span>
+                <p
+                  className={`text-3xl sm:text-5xl md:text-6xl font-serif font-light tracking-tight leading-tight ${accentColor}`}
                 >
-                  <span className="text-sm">←</span>
-                  <span className="hidden sm:inline">Previous</span>
-                </button>
+                  {timingText}
+                </p>
+                {isWedding && (
+                  <p className="mt-1.5 font-serif italic text-xs sm:text-sm text-[#8C6B1C] dark:text-[#FDE68A]/80">
+                    {timingDetail}
+                  </p>
+                )}
+              </div>
 
-                {/* Liquid Expanding Dot Indicators */}
-                <div className="flex items-center gap-2">
-                  {displayCeremonies.map((_, i) => (
-                    <button
-                      key={i}
-                      onClick={() => goToTab(i)}
-                      className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
-                        i === activeTabIndex
-                          ? "w-7 bg-gradient-to-r from-[#8C1D24] to-[#B71C1C] dark:from-[#D4AF37] dark:to-[#FFE082] shadow-xs"
-                          : "w-2 bg-[#D4AF37]/40 dark:bg-white/20 hover:bg-[#D4AF37]/70"
-                      }`}
-                      aria-label={`Go to ceremony ${i + 1}`}
-                    />
-                  ))}
+              {/* Same Venue Display + Clean Action Buttons */}
+              <div className="space-y-5 max-w-md mx-auto">
+                <div className="space-y-1">
+                  <span className="text-[10px] font-sans font-bold uppercase tracking-[0.25em] text-stone-400 dark:text-stone-500 block">
+                    Venue
+                  </span>
+                  <p className="text-base sm:text-lg font-serif font-semibold text-[#231C18] dark:text-white">
+                    {venueName}, Gurugram
+                  </p>
+                  <p className="text-xs font-serif italic text-stone-500 dark:text-stone-400 leading-relaxed">
+                    Sector 109, Palam Vihar, Gurgaon (Same venue for all celebrations)
+                  </p>
                 </div>
 
-                <button
-                  onClick={() => goToTab(activeTabIndex + 1)}
-                  disabled={activeTabIndex === displayCeremonies.length - 1}
-                  className="px-3.5 py-1.5 rounded-full text-[#8C1D24] dark:text-[#D4AF37] disabled:opacity-20 disabled:pointer-events-none hover:bg-black/5 dark:hover:bg-white/5 transition-all flex items-center gap-1.5 cursor-pointer font-bold active:scale-95"
-                >
-                  <span className="hidden sm:inline">Next</span>
-                  <span className="text-sm">→</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* SINGLE EVENT VIEW MODE: When guest token only allows 1 specific ceremony */}
-        {!isMultiEvent && (
-          <div className="space-y-12 sm:space-y-16">
-            {displayCeremonies.map((evt, index) => (
-              <React.Fragment key={evt.id}>
-                {index > 0 && (
-                  <div
-                    className="py-10 sm:py-16 flex items-center justify-center gap-3 sm:gap-6 select-none"
-                    aria-hidden="true"
+                <div className="flex items-center justify-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleAddToCalendar(evt, ceremonyShortTitle, ceremonySubtitle)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-pink-200/80 dark:border-white/15 bg-white/95 dark:bg-white/5 hover:border-pink-300 text-[10.5px] font-sans font-bold uppercase tracking-wider text-[#191410] dark:text-[#FAF5EB] shadow-xs hover:shadow-sm transition-all cursor-pointer active:scale-95"
                   >
-                    <div className="h-[1px] flex-1 max-w-[120px] sm:max-w-xs bg-gradient-to-r from-transparent via-[#D4AF37]/40 to-[#D4AF37]/80 dark:via-[#D4AF37]/30 dark:to-[#D4AF37]/60" />
-                    <div className="flex items-center gap-2 sm:gap-3 text-[#8C1D24] dark:text-[#D4AF37] px-2 sm:px-4">
-                      <span className="text-[10px] sm:text-xs opacity-70">✦</span>
-                      <span className="font-serif italic text-xs sm:text-sm tracking-[0.25em] text-[#8C6B1C] dark:text-[#D4AF37] font-medium uppercase">
-                        ❧ &bull; ❧
-                      </span>
-                      <span className="text-[10px] sm:text-xs opacity-70">✦</span>
-                    </div>
-                    <div className="h-[1px] flex-1 max-w-[120px] sm:max-w-xs bg-gradient-to-l from-transparent via-[#D4AF37]/40 to-[#D4AF37]/80 dark:via-[#D4AF37]/30 dark:to-[#D4AF37]/60" />
-                  </div>
-                )}
-                {renderCeremony(evt, index, false)}
-              </React.Fragment>
-            ))}
-          </div>
-        )}
+                    <CalendarPlus className="w-3.5 h-3.5 text-[#8C1D24] dark:text-[#F472B6]" />
+                    <span>Add to Calendar</span>
+                  </button>
+                  <a
+                    href={`https://maps.google.com/?q=${encodeURIComponent(venueName + " " + venueAddress)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-amber-200/80 dark:border-white/15 bg-white/95 dark:bg-white/5 hover:border-amber-300 text-[10.5px] font-sans font-bold uppercase tracking-wider text-[#D97706] dark:text-[#FBBF24] shadow-xs hover:shadow-sm transition-all cursor-pointer active:scale-95"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>View Map ↗</span>
+                  </a>
+                </div>
+              </div>
 
-      </div>
-    </section>
+              {/* Vertical Scroll Cue to Next Separate Celebration Page */}
+              <div className="pt-4">
+                <a
+                  href={`#${nextTargetId}`}
+                  className="inline-flex flex-col items-center gap-1 text-[10px] font-sans font-bold uppercase tracking-[0.25em] text-stone-400 hover:text-[#8C1D24] dark:hover:text-[#FBBF24] transition-colors"
+                >
+                  <span>{nextLabel}</span>
+                  <ChevronDown className="w-4 h-4 animate-bounce" />
+                </a>
+              </div>
+            </article>
+          </section>
+        );
+      })}
+    </div>
   );
 };
 

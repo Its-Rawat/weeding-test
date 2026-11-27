@@ -3,17 +3,19 @@
 Local UAT (User Acceptance Testing) View-Only Web Server for DIDI_Wedding.
 Provides:
 - High-performance Byte-Range video/audio streaming (HTTP 206) for MP4s and songs.
-- View-only safe mock API for /api/config, /api/rsvp, /api/wishes, /api/chat.
-- Full access to compiled production frontend and admin dashboard.
-- Safe testing without modifying production Hostinger database.
+- Full interactive mock API for /api/config, /api/rsvp/request, /api/rsvp/lookup,
+  /api/rsvp/{id}/decision, /api/guests, /api/wishes, /api/chat.
+- Safe testing without modifying production Hostinger database or sending real emails.
 """
 
 import os
 import sys
 import json
 import re
+import uuid
 import shutil
 import mimetypes
+from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
@@ -22,11 +24,9 @@ if hasattr(sys.stdout, 'reconfigure'):
 if hasattr(sys.stderr, 'reconfigure'):
     sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
-# Base directory for static files
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "src", "main", "resources", "static")
 
-# Sample mock configuration matching current production
 MOCK_CONFIG = {
     "BRIDE_NICKNAME": "Chandrika",
     "GROOM_NICKNAME": "Xudong",
@@ -43,12 +43,14 @@ MOCK_CONFIG = {
     "AKAD_TITLE": "Wedding Ceremony",
     "AKAD_DAY": "Monday",
     "AKAD_DATE": "15 February 2027",
-    "AKAD_START": "19:00",
+    "AKAD_START": "15:00",
     "AKAD_END": "22:00",
-    "TIME_MEHENDI": "10:00 AM",
-    "TIME_HALDI": "03:00 PM",
-    "TIME_BARAAT": "07:00 PM",
-    "TIME_WEDDING": "08:30 PM",
+    "AKAD_ISO_START": "2027-02-15T15:00:00+05:30",
+    "AKAD_ISO_END": "2027-02-15T22:00:00+05:30",
+    "TIME_MEHENDI": "4:00 PM onwards",
+    "TIME_HALDI": "9:00 AM onwards",
+    "TIME_BARAAT": "",
+    "TIME_WEDDING": "3:00 PM – 10:00 PM",
     "MUSIC_URL": "https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3",
     "RSVP_MAX_GUESTS": "10",
     "BANK_ACCOUNTS": "[]",
@@ -61,24 +63,23 @@ MOCK_CONFIG = {
     "TEXT_CLOSING": "Your blessings, presence, and prayers mean everything to us as we begin this beautiful chapter of our lives.",
     "TEXT_SALAM_CLOSING": "With warm regards and heartfelt gratitude,",
     "TEXT_SIGNATURE": "With Love & Gratitude,",
-    "TEXT_FAMILY": "Warmly Hosted by Aditya Rawat & Family",
+    "TEXT_FAMILY": "",
     "CONTACT_EMAIL": "rsvp@chandrikawedsxudong.com"
 }
 
-# In-memory mock RSVPs and Wishes for testing
 MOCK_GUESTS = [
     {
         "id": 1,
         "name": "The Rawat Family",
+        "email": "rawat.family@example.com",
         "type": "FAMILY",
         "token": "rawat-family",
         "rsvpLink": "http://localhost:3000/rsvp/rawat-family",
         "status": "ACTIVE",
         "rsvpStatus": "ATTENDING",
         "members": [
-            {"id": 1, "name": "Aditya Rawat", "attending": True},
-            {"id": 2, "name": "Sunita Rawat", "attending": True},
-            {"id": 3, "name": "Virendra Rawat", "attending": True}
+            {"id": 1, "name": "Sunita Rawat", "attending": True},
+            {"id": 2, "name": "Virendra Rawat", "attending": True}
         ],
         "allowedEvents": ["MEHENDI", "HALDI", "WEDDING"],
         "message": "Looking forward to celebrating together!",
@@ -88,6 +89,7 @@ MOCK_GUESTS = [
     {
         "id": 2,
         "name": "The Wang Family",
+        "email": "wang.family@example.com",
         "type": "FAMILY",
         "token": "wang-family",
         "rsvpLink": "http://localhost:3000/rsvp/wang-family",
@@ -105,6 +107,7 @@ MOCK_GUESTS = [
     {
         "id": 3,
         "name": "Priya & Rohan Sharma",
+        "email": "priya.rohan@example.com",
         "type": "FAMILY",
         "token": "priya-rohan",
         "rsvpLink": "http://localhost:3000/rsvp/priya-rohan",
@@ -120,6 +123,7 @@ MOCK_GUESTS = [
     {
         "id": 4,
         "name": "Dr. Amitabh Sen",
+        "email": "amitabh.sen@example.com",
         "type": "INDIVIDUAL",
         "token": "amitabh-sen",
         "rsvpLink": "http://localhost:3000/rsvp/amitabh-sen",
@@ -138,21 +142,32 @@ MOCK_GUESTS = [
 MOCK_RSVPS = [
     {
         "id": 1,
-        "name": "Amit Sharma & Family",
-        "family": "Sharma Family",
-        "guests": 3,
-        "status": "ATTENDING",
-        "events": "MEHENDI,HALDI,WEDDING",
-        "notes": "Looking forward to celebrating with you both!"
+        "guest_name": "Karan & Meera Kapoor",
+        "email": "karan.kapoor@example.com",
+        "phone": "+91 98110 12345",
+        "attendance": "hadir",
+        "guest_count": 2,
+        "token": "karan-kapoor1",
+        "requested_events": ["MEHENDI", "HALDI", "WEDDING"],
+        "approved_events": None,
+        "approval_status": "PENDING_APPROVAL",
+        "message": "Would love to attend all 3 wedding functions!",
+        "created_at": "2026-11-26T10:15:00Z"
     },
     {
         "id": 2,
-        "name": "Li Wei & Family",
-        "family": "Wang Family",
-        "guests": 2,
-        "status": "ATTENDING",
-        "events": "WEDDING",
-        "notes": "Double happiness and safe travels from Beijing!"
+        "guest_name": "Li Wei & Family",
+        "email": "li.wei@example.com",
+        "phone": "+86 138 0013 8000",
+        "attendance": "hadir",
+        "guest_count": 3,
+        "token": "li-wei-pass",
+        "requested_events": ["WEDDING"],
+        "approved_events": ["WEDDING"],
+        "approval_status": "APPROVED",
+        "message": "Double happiness and safe travels from Beijing!",
+        "created_at": "2026-11-20T09:00:00Z",
+        "reviewed_at": "2026-11-21T11:30:00Z"
     }
 ]
 
@@ -173,9 +188,9 @@ MOCK_WISHES = [
     }
 ]
 
+
 class UATRequestHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
-        # Keep console output neat
         sys.stderr.write(f"[UAT {self.address_string()}] {format % args}\n")
 
     def end_headers_with_cors(self, content_type="application/json"):
@@ -194,19 +209,63 @@ class UATRequestHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
 
-        # 1. API: /api/config or /api/config/full
         if path in ("/api/config", "/api/config/full"):
             self.send_response(200)
             self.end_headers_with_cors("application/json; charset=utf-8")
             self.wfile.write(json.dumps(MOCK_CONFIG).encode("utf-8"))
             return
 
-        # 2. API: /api/rsvp
-                # 2b. API: /api/guests
         if path == "/api/guests":
             self.send_response(200)
             self.end_headers_with_cors("application/json; charset=utf-8")
             self.wfile.write(json.dumps(MOCK_GUESTS).encode("utf-8"))
+            return
+
+        if path == "/api/rsvp/lookup":
+            qs = parse_qs(parsed.query)
+            identifier = (qs.get("identifier", [""])[0] or "").strip().lower()
+            found_req = None
+            for r in reversed(MOCK_RSVPS):
+                if r.get("email", "").lower() == identifier or r.get("token", "").lower() == identifier:
+                    found_req = r
+                    break
+            if found_req:
+                self.send_response(200)
+                self.end_headers_with_cors("application/json; charset=utf-8")
+                self.wfile.write(json.dumps({
+                    "found": True,
+                    "source": "request",
+                    "id": found_req["id"],
+                    "name": found_req["guest_name"],
+                    "email": found_req.get("email"),
+                    "phone": found_req.get("phone"),
+                    "guest_count": found_req.get("guest_count", 1),
+                    "approval_status": found_req.get("approval_status", "PENDING_APPROVAL"),
+                    "requested_events": found_req.get("requested_events", ["MEHENDI", "HALDI", "WEDDING"]),
+                    "approved_events": found_req.get("approved_events"),
+                    "token": found_req.get("token"),
+                    "message": found_req.get("message")
+                }).encode("utf-8"))
+                return
+
+            for g in MOCK_GUESTS:
+                if g.get("token", "").lower() == identifier or (g.get("email") or "").lower() == identifier:
+                    self.send_response(200)
+                    self.end_headers_with_cors("application/json; charset=utf-8")
+                    self.wfile.write(json.dumps({
+                        "found": True,
+                        "source": "vip",
+                        "name": g["name"],
+                        "email": g.get("email"),
+                        "approval_status": "APPROVED",
+                        "approved_events": g.get("allowedEvents", ["MEHENDI", "HALDI", "WEDDING"]),
+                        "token": g["token"]
+                    }).encode("utf-8"))
+                    return
+
+            self.send_response(200)
+            self.end_headers_with_cors("application/json; charset=utf-8")
+            self.wfile.write(json.dumps({"found": False}).encode("utf-8"))
             return
 
         if path == "/api/rsvp":
@@ -215,46 +274,51 @@ class UATRequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(json.dumps(MOCK_RSVPS).encode("utf-8"))
             return
 
-        # 3. API: /api/rsvp/{token} (Personalized VIP RSVP Token endpoint)
         if path.startswith("/api/rsvp/"):
             token = path.split("/api/rsvp/")[1].strip()
+            matched_guest = next((g for g in MOCK_GUESTS if g["token"].lower() == token.lower()), None)
             self.send_response(200)
             self.end_headers_with_cors("application/json; charset=utf-8")
-            token_guest = {
-                "token": token,
-                "name": f"Honored Guest ({token.capitalize()})",
-                "family": "Friends & Family",
-                "maxGuests": 4,
-                "attendingCount": 2,
-                "status": "ATTENDING",
-                "ceremonies": ["MEHENDI", "HALDI", "WEDDING"],
-                "isVip": True
-            }
-            self.wfile.write(json.dumps(token_guest).encode("utf-8"))
+            if matched_guest:
+                self.wfile.write(json.dumps({
+                    "name": matched_guest["name"],
+                    "type": matched_guest["type"],
+                    "status": matched_guest["status"],
+                    "rsvpStatus": matched_guest["rsvpStatus"],
+                    "members": matched_guest["members"],
+                    "allowedEvents": matched_guest["allowedEvents"],
+                    "message": matched_guest.get("message")
+                }).encode("utf-8"))
+            else:
+                self.wfile.write(json.dumps({
+                    "name": f"Honored Guest ({token.capitalize()})",
+                    "type": "FAMILY",
+                    "status": "ACTIVE",
+                    "rsvpStatus": "ATTENDING",
+                    "members": [],
+                    "allowedEvents": ["MEHENDI", "HALDI", "WEDDING"]
+                }).encode("utf-8"))
             return
 
-        # 4. API: /api/wishes
         if path == "/api/wishes":
             self.send_response(200)
             self.end_headers_with_cors("application/json; charset=utf-8")
             self.wfile.write(json.dumps(MOCK_WISHES).encode("utf-8"))
             return
 
-        # 5. API: /api/auth/status
         if path == "/api/auth/status":
             self.send_response(200)
             self.end_headers_with_cors("application/json; charset=utf-8")
             self.wfile.write(json.dumps({"authenticated": True, "mode": "uat_view_only"}).encode("utf-8"))
             return
 
-        # 6. Static File Serving (with Range Request support for MP4 video streaming)
         self.serve_static_file(path)
 
     def do_POST(self):
+        global MOCK_RSVPS, MOCK_WISHES
         parsed = urlparse(self.path)
         path = parsed.path
 
-        # Read POST body
         content_length = int(self.headers.get("Content-Length", 0))
         body_bytes = self.rfile.read(content_length) if content_length > 0 else b"{}"
         try:
@@ -262,33 +326,138 @@ class UATRequestHandler(BaseHTTPRequestHandler):
         except Exception:
             body = {}
 
-        # 1. API: /api/chat (AI Chatbot mock reply)
         if path in ("/api/chat", "/api/ai/chat"):
             user_msg = body.get("message", "")
             self.send_response(200)
             self.end_headers_with_cors("application/json; charset=utf-8")
             reply = (
-                f"[UAT AI Concierge 🐾✨] Hello! You asked: \"{user_msg}\". "
-                f"Chandrika & Xudong's wedding ceremonies take place on 14 & 15 February 2027 at The Club International, Gurugram. "
+                f"[UAT AI Concierge] Hello! You asked: \"{user_msg}\". "
+                f"Chandrika & Xudong's wedding celebrations are on 14 & 15 February 2027 at The Club International, Gurugram. "
                 f"Mehendi is on Feb 14 at {MOCK_CONFIG['TIME_MEHENDI']}, Haldi on Feb 15 at {MOCK_CONFIG['TIME_HALDI']}, "
-                f"Baraat at {MOCK_CONFIG['TIME_BARAAT']}, and the Wedding Ceremony under the Mandap at {MOCK_CONFIG['TIME_WEDDING']}!"
+                f"and Wedding Ceremony on Feb 15 from {MOCK_CONFIG['TIME_WEDDING']}!"
             )
             self.wfile.write(json.dumps({"success": True, "reply": reply}).encode("utf-8"))
             return
 
-        # 2. API: /api/rsvp (Mock safe submission in UAT)
+        if path == "/api/rsvp/request":
+            guest_name = (body.get("guest_name") or "").strip()
+            email = (body.get("email") or "").strip().lower()
+            if not guest_name or not email:
+                self.send_response(400)
+                self.end_headers_with_cors("application/json; charset=utf-8")
+                self.wfile.write(json.dumps({"success": False, "error": "Name and email are required"}).encode("utf-8"))
+                return
+
+            new_id = max([r["id"] for r in MOCK_RSVPS] or [0]) + 1
+            token = uuid.uuid4().hex[:12]
+            req_events = body.get("requested_events") or ["MEHENDI", "HALDI", "WEDDING"]
+            now_iso = datetime.now(timezone.utc).isoformat()
+            new_req = {
+                "id": new_id,
+                "guest_name": guest_name,
+                "email": email,
+                "phone": body.get("phone", ""),
+                "attendance": "hadir",
+                "guest_count": int(body.get("guest_count") or 1),
+                "token": token,
+                "requested_events": req_events,
+                "approved_events": None,
+                "approval_status": "PENDING_APPROVAL",
+                "message": body.get("message", ""),
+                "created_at": now_iso,
+            }
+            MOCK_RSVPS.insert(0, new_req)
+            print(f"[UAT EMAIL -> ADMIN] New RSVP request from {guest_name} ({email}) for {req_events}", flush=True)
+            self.send_response(200)
+            self.end_headers_with_cors("application/json; charset=utf-8")
+            self.wfile.write(json.dumps({"success": True, **new_req}).encode("utf-8"))
+            return
+
+        if re.match(r"^/api/rsvp/\d+/decision$", path):
+            rid = int(path.split("/")[3])
+            decision = (body.get("decision") or "APPROVED").upper()
+            approved_events = body.get("approvedEvents") or ["WEDDING"]
+            target = next((r for r in MOCK_RSVPS if r["id"] == rid), None)
+            if not target:
+                self.send_response(404)
+                self.end_headers_with_cors("application/json; charset=utf-8")
+                self.wfile.write(json.dumps({"success": False, "error": "Not found"}).encode("utf-8"))
+                return
+
+            now_iso = datetime.now(timezone.utc).isoformat()
+            target["approval_status"] = decision
+            target["approved_events"] = approved_events
+            target["reviewed_at"] = now_iso
+            token = target.get("token") or uuid.uuid4().hex[:12]
+            target["token"] = token
+
+            # Upsert into MOCK_GUESTS
+            existing_vip = next((g for g in MOCK_GUESTS if g["token"] == token), None)
+            if not existing_vip:
+                new_gid = max([g["id"] for g in MOCK_GUESTS] or [0]) + 1
+                MOCK_GUESTS.insert(0, {
+                    "id": new_gid,
+                    "name": target["guest_name"],
+                    "email": target.get("email"),
+                    "type": "FAMILY",
+                    "token": token,
+                    "rsvpLink": f"http://localhost:3000/rsvp/{token}",
+                    "status": "ACTIVE",
+                    "rsvpStatus": "ATTENDING" if decision == "APPROVED" else "NOT_ATTENDING",
+                    "members": [],
+                    "allowedEvents": approved_events,
+                    "message": target.get("message", ""),
+                    "createdAt": now_iso,
+                    "respondedAt": now_iso,
+                })
+
+            if decision == "APPROVED" and target.get("email"):
+                print(
+                    f"[UAT EMAIL -> GUEST {target['email']}] Invitation Accepted! Ceremonies: {approved_events} | Pass: http://localhost:3000/rsvp/{token}",
+                    flush=True
+                )
+
+            self.send_response(200)
+            self.end_headers_with_cors("application/json; charset=utf-8")
+            self.wfile.write(json.dumps({
+                "success": True,
+                "id": rid,
+                "approval_status": decision,
+                "approved_events": approved_events,
+                "token": token,
+                "emailSent": decision == "APPROVED" and bool(target.get("email")),
+                "emailRecipient": target.get("email", "")
+            }).encode("utf-8"))
+            return
+
+        if re.match(r"^/api/guests/\d+/send-email$", path) or path == "/api/guests/bulk-email":
+            self.send_response(200)
+            self.end_headers_with_cors("application/json; charset=utf-8")
+            self.wfile.write(json.dumps({"success": True, "sentCount": len([g for g in MOCK_GUESTS if g.get("email")])}).encode("utf-8"))
+            return
+
+        if path == "/api/admin":
+            action = body.get("action")
+            ids = body.get("ids", [])
+            if action == "delete_rsvp":
+                MOCK_RSVPS = [r for r in MOCK_RSVPS if r["id"] not in ids]
+            elif action == "delete_wish":
+                MOCK_WISHES = [w for w in MOCK_WISHES if w["id"] not in ids]
+            self.send_response(200)
+            self.end_headers_with_cors("application/json; charset=utf-8")
+            self.wfile.write(json.dumps({"success": True}).encode("utf-8"))
+            return
+
         if path == "/api/rsvp" or path.startswith("/api/rsvp/"):
             self.send_response(200)
             self.end_headers_with_cors("application/json; charset=utf-8")
-            resp_data = {
+            self.wfile.write(json.dumps({
                 "success": True,
-                "message": "UAT Preview Mode: RSVP submitted successfully to local memory (production database untouched).",
+                "message": "UAT Preview Mode: RSVP submitted.",
                 "entry": body
-            }
-            self.wfile.write(json.dumps(resp_data).encode("utf-8"))
+            }).encode("utf-8"))
             return
 
-        # 3. API: /api/wishes (Mock safe wish submission)
         if path == "/api/wishes":
             self.send_response(200)
             self.end_headers_with_cors("application/json; charset=utf-8")
@@ -296,69 +465,67 @@ class UATRequestHandler(BaseHTTPRequestHandler):
                 "id": len(MOCK_WISHES) + 1,
                 "name": body.get("name", "UAT Guest"),
                 "relationship": body.get("relationship", "Guest"),
-                "message": body.get("message", "Best wishes from local UAT testing!"),
+                "message": body.get("message", "Best wishes!"),
                 "created_at": "Just now"
             }
             MOCK_WISHES.insert(0, new_wish)
             self.wfile.write(json.dumps({"success": True, "wish": new_wish}).encode("utf-8"))
             return
 
-        # 4. API: /api/config (Mock safe config update)
         if path == "/api/config":
             MOCK_CONFIG.update(body)
             self.send_response(200)
             self.end_headers_with_cors("application/json; charset=utf-8")
-            self.wfile.write(json.dumps({"success": True, "message": "UAT configuration updated in memory."}).encode("utf-8"))
+            self.wfile.write(json.dumps({"success": True}).encode("utf-8"))
             return
 
-        # 5. API: /api/guests (Single Add)
         if path == "/api/guests":
             new_id = max([g["id"] for g in MOCK_GUESTS] or [0]) + 1
-            token = body.get("name", f"guest-{new_id}").lower().replace(" ", "-")
+            token = uuid.uuid4().hex[:10]
             new_guest = {
                 "id": new_id,
                 "name": body.get("name", "New Guest"),
+                "email": body.get("email"),
                 "type": body.get("type", "FAMILY"),
                 "token": token,
                 "rsvpLink": f"http://localhost:3000/rsvp/{token}",
                 "status": "ACTIVE",
                 "rsvpStatus": "PENDING",
-                "members": [{"id": i+1, "name": m, "attending": False} for i, m in enumerate(body.get("members", []))],
+                "members": [{"id": i + 1, "name": m, "attending": False} for i, m in enumerate(body.get("members", []))],
                 "allowedEvents": body.get("allowedEvents", ["MEHENDI", "HALDI", "WEDDING"]),
-                "createdAt": "2026-11-17T00:00:00Z"
+                "createdAt": "2026-11-27T00:00:00Z"
             }
-            MOCK_GUESTS.append(new_guest)
+            MOCK_GUESTS.insert(0, new_guest)
             self.send_response(201)
             self.end_headers_with_cors("application/json; charset=utf-8")
             self.wfile.write(json.dumps(new_guest).encode("utf-8"))
             return
 
-        # 6. API: /api/guests/bulk (Bulk Add)
         if path == "/api/guests/bulk":
             created = []
             for item in body:
                 new_id = max([g["id"] for g in MOCK_GUESTS] or [0]) + 1
-                token = item.get("name", f"guest-{new_id}").lower().replace(" ", "-")
+                token = uuid.uuid4().hex[:10]
                 new_g = {
                     "id": new_id,
                     "name": item.get("name", "Guest"),
+                    "email": item.get("email"),
                     "type": item.get("type", "FAMILY"),
                     "token": token,
                     "rsvpLink": f"http://localhost:3000/rsvp/{token}",
                     "status": "ACTIVE",
                     "rsvpStatus": "PENDING",
-                    "members": [{"id": i+1, "name": m, "attending": False} for i, m in enumerate(item.get("members", []))],
+                    "members": [{"id": i + 1, "name": m, "attending": False} for i, m in enumerate(item.get("members", []))],
                     "allowedEvents": item.get("allowedEvents", ["MEHENDI", "HALDI", "WEDDING"]),
-                    "createdAt": "2026-11-17T00:00:00Z"
+                    "createdAt": "2026-11-27T00:00:00Z"
                 }
-                MOCK_GUESTS.append(new_g)
+                MOCK_GUESTS.insert(0, new_g)
                 created.append(new_g)
             self.send_response(201)
             self.end_headers_with_cors("application/json; charset=utf-8")
             self.wfile.write(json.dumps(created).encode("utf-8"))
             return
 
-        # Fallback 404
         self.send_response(404)
         self.end_headers_with_cors("application/json")
         self.wfile.write(json.dumps({"error": "Endpoint not found in UAT mode"}).encode("utf-8"))
@@ -403,24 +570,19 @@ class UATRequestHandler(BaseHTTPRequestHandler):
 
     def serve_static_file(self, rel_path):
         rel_path = rel_path.lstrip("/")
-        if not rel_path or rel_path == "":
+        if not rel_path:
             rel_path = "index.html"
 
-        # Check if file exists in STATIC_DIR or base repo (for large media videos)
         file_path = os.path.normpath(os.path.join(STATIC_DIR, rel_path))
-
-        # Security check: stay inside project
         if not file_path.startswith(STATIC_DIR) and not file_path.startswith(BASE_DIR):
             self.send_error(403, "Access Denied")
             return
 
-        # If file not found in STATIC_DIR, check in base repo directory
         if not os.path.exists(file_path):
             alt_path = os.path.normpath(os.path.join(BASE_DIR, rel_path))
             if os.path.exists(alt_path) and os.path.isfile(alt_path):
                 file_path = alt_path
 
-        # If still not found, fallback to index.html (SPA routing)
         if not os.path.exists(file_path) or os.path.isdir(file_path):
             file_path = os.path.join(STATIC_DIR, "index.html")
 
@@ -436,7 +598,6 @@ class UATRequestHandler(BaseHTTPRequestHandler):
             else:
                 content_type = "application/octet-stream"
 
-        # Handle HTTP 206 Partial Content (Byte Range requests for MP4 video seeking)
         range_header = self.headers.get("Range")
         if range_header and os.path.isfile(file_path):
             match = re.match(r"bytes=(\d+)-(\d*)", range_header)
@@ -472,7 +633,6 @@ class UATRequestHandler(BaseHTTPRequestHandler):
                         bytes_remaining -= len(chunk)
                 return
 
-        # Normal full file response (200 OK)
         self.send_response(200)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(file_size))
@@ -487,19 +647,18 @@ class UATRequestHandler(BaseHTTPRequestHandler):
             except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
                 pass
 
+
 def run(port=3000):
     server = ThreadingHTTPServer(("0.0.0.0", port), UATRequestHandler)
     server.daemon_threads = True
     print("=" * 70)
-    print(f" [UAT] WEDDING WEBSITE LOCAL VIEW-ONLY ENVIRONMENT IS READY")
+    print(" [UAT] WEDDING WEBSITE LOCAL VIEW-ONLY ENVIRONMENT IS READY")
     print("=" * 70)
     print(f" Local URL (on this PC):   http://localhost:{port}")
-    print(f" Admin Panel (UAT):        http://localhost:{port}/admin.html")
-    print(f" Video/Audio Streaming:    ENABLED (HTTP 206 Byte-Range)")
-    print(f" Production Database:      PROTECTED (Mock Safe In-Memory Store)")
-    print(f" Press Ctrl+C to stop the server.")
+    print(f" Admin Panel (UAT):        http://localhost:{port}/admin")
     print("=" * 70, flush=True)
     server.serve_forever()
+
 
 if __name__ == "__main__":
     p = 3000

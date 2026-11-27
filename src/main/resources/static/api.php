@@ -115,8 +115,89 @@ try {
     if (!in_array('updated_at', $cols)) {
         $pdo->exec("ALTER TABLE guest_invitations ADD COLUMN updated_at VARCHAR(100) DEFAULT NULL AFTER created_at");
     }
+    if (!in_array('email', $cols)) {
+        $pdo->exec("ALTER TABLE guest_invitations ADD COLUMN email VARCHAR(255) DEFAULT NULL AFTER name");
+    }
+
+    $rsvpCols = $pdo->query("SHOW COLUMNS FROM rsvps")->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('email', $rsvpCols)) {
+        $pdo->exec("ALTER TABLE rsvps ADD COLUMN email VARCHAR(255) DEFAULT NULL AFTER guest_name");
+    }
+    if (!in_array('token', $rsvpCols)) {
+        $pdo->exec("ALTER TABLE rsvps ADD COLUMN token VARCHAR(100) DEFAULT NULL AFTER message");
+    }
+    if (!in_array('requested_events', $rsvpCols)) {
+        $pdo->exec("ALTER TABLE rsvps ADD COLUMN requested_events TEXT DEFAULT NULL AFTER token");
+    }
+    if (!in_array('approved_events', $rsvpCols)) {
+        $pdo->exec("ALTER TABLE rsvps ADD COLUMN approved_events TEXT DEFAULT NULL AFTER requested_events");
+    }
+    if (!in_array('approval_status', $rsvpCols)) {
+        $pdo->exec("ALTER TABLE rsvps ADD COLUMN approval_status VARCHAR(50) DEFAULT 'PENDING_APPROVAL' AFTER approved_events");
+    }
+    if (!in_array('reviewed_at', $rsvpCols)) {
+        $pdo->exec("ALTER TABLE rsvps ADD COLUMN reviewed_at VARCHAR(100) DEFAULT NULL AFTER approval_status");
+    }
 } catch (Exception $e) {
     // Migration columns check passed
+}
+
+// One-time idempotent migration for updated ceremony schedule & removing personal host name
+try {
+    $migCheck = $pdo->prepare("SELECT config_value FROM config WHERE config_key = 'MIGRATION_SCHEDULE_V2'");
+    $migCheck->execute();
+    if (!$migCheck->fetchColumn()) {
+        $migDefaults = [
+            'TIME_MEHENDI' => '4:00 PM onwards',
+            'TIME_HALDI' => '9:00 AM onwards',
+            'TIME_WEDDING' => '3:00 PM – 10:00 PM',
+            'TIME_BARAAT' => '',
+            'AKAD_START' => '15:00',
+            'AKAD_END' => '22:00',
+            'AKAD_ISO_START' => '2027-02-15T15:00:00+05:30',
+            'AKAD_ISO_END' => '2027-02-15T22:00:00+05:30',
+            'TEXT_FAMILY' => '',
+            'CELEBRATIONS' => json_encode([
+                [
+                    'id' => 1, 'key' => 'MEHENDI', 'title' => 'Mehendi Ceremony',
+                    'subtitle' => 'Henna, folk music & celebration',
+                    'dayDate' => 'Sunday, 14 February 2027', 'time' => '4:00 PM onwards',
+                    'venueName' => 'The Club International',
+                    'venueAddress' => 'The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)',
+                    'dressCode' => 'Vibrant Mehndi Greens & Pastel Florals',
+                    'desc' => 'Welcoming our beloved guests as Chandrika adorns bridal henna, accompanied by live folk rhythms.',
+                    'illustration' => '🌿', 'startIso' => '2027-02-14T16:00:00+05:30', 'endIso' => '2027-02-14T21:00:00+05:30'
+                ],
+                [
+                    'id' => 2, 'key' => 'HALDI', 'title' => 'Haldi Ceremony',
+                    'subtitle' => 'A splash of sunshine, laughter & turmeric blessings',
+                    'dayDate' => 'Monday, 15 February 2027', 'time' => '9:00 AM onwards',
+                    'venueName' => 'The Club International',
+                    'venueAddress' => 'The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)',
+                    'dressCode' => 'Sunny Yellows, Ochre & Marigold Orange',
+                    'desc' => 'An auspicious ceremony of turmeric paste blessings for Chandrika & Xudong.',
+                    'illustration' => '🌼', 'startIso' => '2027-02-15T09:00:00+05:30', 'endIso' => '2027-02-15T12:30:00+05:30'
+                ],
+                [
+                    'id' => 3, 'key' => 'WEDDING', 'title' => 'Wedding Ceremony',
+                    'subtitle' => 'The auspicious vows of love under the grand mandap',
+                    'dayDate' => 'Monday, 15 February 2027', 'time' => '3:00 PM – 10:00 PM',
+                    'venueName' => 'The Club International',
+                    'venueAddress' => 'The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)',
+                    'dressCode' => 'Traditional Banarasi Silks & Regal Sherwanis',
+                    'desc' => 'From 3:00 PM onwards till 10:00 PM at The Club International.',
+                    'illustration' => '👑', 'startIso' => '2027-02-15T15:00:00+05:30', 'endIso' => '2027-02-15T22:00:00+05:30'
+                ]
+            ], JSON_UNESCAPED_UNICODE),
+            'MIGRATION_SCHEDULE_V2' => 'done'
+        ];
+        $up = $pdo->prepare("INSERT INTO config (config_key, config_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE config_value = VALUES(config_value)");
+        foreach ($migDefaults as $k => $v) {
+            $up->execute([$k, $v]);
+        }
+    }
+} catch (Exception $e) {
+    // Migration check passed
 }
 
 // 3. Seed Default Configurations if config table is empty
@@ -161,23 +242,173 @@ function getJsonInput() {
     return is_array($decoded) ? $decoded : [];
 }
 
-function sendWeddingNotificationEmail($subject, $bodyText) {
-    $to = 'rsvp@chandrikawedsxudong.com';
-    $headers = "From: Wedding System <rsvp@chandrikawedsxudong.com>\r\n";
-    $headers .= "Reply-To: rsvp@chandrikawedsxudong.com\r\n";
+function sendSmtpEmailNative($host, $port, $user, $pass, $fromEmail, $fromName, $to, $subject, $htmlBody) {
+    $transport = (intval($port) === 465 ? 'ssl://' : '') . $host;
+    $errno = 0;
+    $errstr = '';
+    $fp = @fsockopen($transport, intval($port) ?: 465, $errno, $errstr, 12);
+    if (!$fp) return [false, "Connect failed: $errstr ($errno)"];
+
+    $read = function() use ($fp) {
+        $data = '';
+        while ($str = fgets($fp, 515)) {
+            $data .= $str;
+            if (substr($str, 3, 1) === ' ') break;
+        }
+        return $data;
+    };
+    $cmd = function($c) use ($fp, $read) {
+        fwrite($fp, $c . "\r\n");
+        return $read();
+    };
+
+    $read();
+    $res = $cmd("EHLO " . ($_SERVER['HTTP_HOST'] ?? 'localhost'));
+    if (intval($port) === 587 && stripos($res, 'STARTTLS') !== false) {
+        $cmd("STARTTLS");
+        @stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLS_CLIENT);
+        $cmd("EHLO " . ($_SERVER['HTTP_HOST'] ?? 'localhost'));
+    }
+    $cmd("AUTH LOGIN");
+    $cmd(base64_encode($user));
+    $authRes = $cmd(base64_encode($pass));
+    if (strpos($authRes, '235') !== 0) {
+        fclose($fp);
+        return [false, "SMTP Auth failed: " . trim($authRes)];
+    }
+
+    $cmd("MAIL FROM:<$fromEmail>");
+    $rcptRes = $cmd("RCPT TO:<$to>");
+    if (strpos($rcptRes, '250') !== 0 && strpos($rcptRes, '251') !== 0) {
+        fclose($fp);
+        return [false, "SMTP RCPT failed: " . trim($rcptRes)];
+    }
+    $cmd("DATA");
+    $encodedSub = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    $headers = "From: $fromName <$fromEmail>\r\n" .
+               "Reply-To: $fromEmail\r\n" .
+               "To: <$to>\r\n" .
+               "Subject: $encodedSub\r\n" .
+               "MIME-Version: 1.0\r\n" .
+               "Content-Type: text/html; charset=UTF-8\r\n" .
+               "Date: " . date('r') . "\r\n";
+    $bodySafe = str_replace("\r\n.", "\r\n..", $htmlBody);
+    fwrite($fp, $headers . "\r\n" . $bodySafe . "\r\n.\r\n");
+    $dataRes = $read();
+    $cmd("QUIT");
+    fclose($fp);
+    return [strpos($dataRes, '250') === 0, strpos($dataRes, '250') === 0 ? '' : trim($dataRes)];
+}
+
+function sendWeddingEmailHtml($to, $subject, $htmlBody, $pdo = null) {
+    $cfg = [];
+    if ($pdo) {
+        try {
+            $s = $pdo->query("SELECT config_key, config_value FROM config WHERE config_key IN ('SMTP_HOST','SMTP_PORT','SMTP_USER','SMTP_PASS','SMTP_FROM_EMAIL')");
+            while ($r = $s->fetch()) $cfg[$r['config_key']] = trim($r['config_value']);
+        } catch (Exception $e) {}
+    }
+    $fromEmail = !empty($cfg['SMTP_FROM_EMAIL']) ? $cfg['SMTP_FROM_EMAIL'] : (!empty($cfg['SMTP_USER']) ? $cfg['SMTP_USER'] : 'rsvp@chandrikawedsxudong.com');
+    $fromName = 'Chandrika & Xudong Wedding';
+
+    if (!empty($cfg['SMTP_HOST']) && !empty($cfg['SMTP_USER']) && !empty($cfg['SMTP_PASS'])) {
+        list($ok, $err) = sendSmtpEmailNative($cfg['SMTP_HOST'], $cfg['SMTP_PORT'] ?: 465, $cfg['SMTP_USER'], $cfg['SMTP_PASS'], $fromEmail, $fromName, $to, $subject, $htmlBody);
+        if ($ok) return [true, 'smtp', ''];
+    }
+
+    $headers = "From: $fromName <$fromEmail>\r\n";
+    $headers .= "Reply-To: $fromEmail\r\n";
     $headers .= "MIME-Version: 1.0\r\n";
     $headers .= "Content-Type: text/html; charset=UTF-8\r\n";
     $headers .= "X-Mailer: PHP/" . phpversion();
+    $ok = @mail($to, $subject, $htmlBody, $headers);
+    return [$ok, 'php_mail', $ok ? '' : 'Hostinger mail() returned false'];
+}
+
+function sendWeddingNotificationEmail($subject, $bodyText, $pdo = null, $toOverride = null) {
+    $to = $toOverride ?: 'rsvp@chandrikawedsxudong.com';
+    if ($pdo && !$toOverride) {
+        try {
+            $st = $pdo->prepare("SELECT config_value FROM config WHERE config_key = 'ADMIN_NOTIFY_EMAIL'");
+            $st->execute();
+            $adm = trim((string)$st->fetchColumn());
+            if (!empty($adm)) $to = $adm;
+        } catch (Exception $e) {}
+    }
 
     $html = '<!DOCTYPE html><html><body style="font-family: Arial, sans-serif; background-color: #FAF6EF; padding: 20px;">';
     $html .= '<div style="max-width: 600px; margin: auto; background: #ffffff; border-radius: 12px; border: 1px solid #D4AF37; padding: 24px;">';
     $html .= '<h2 style="color: #8C1D24; margin-top: 0;">' . htmlspecialchars($subject) . '</h2>';
     $html .= '<div style="color: #333333; line-height: 1.6; font-size: 15px;">' . nl2br(htmlspecialchars($bodyText)) . '</div>';
     $html .= '<hr style="border: none; border-top: 1px solid #EBDDCF; margin: 20px 0;">';
-    $html .= '<p style="color: #8C6B1C; font-size: 12px; margin-bottom: 0;">Chandrika &amp; Xudong Wedding Notification &bull; chandrikawedsxudong.com</p>';
+    $html .= '<p style="color: #8C6B1C; font-size: 12px; margin-bottom: 0;">Chandrika &amp; Xudong Wedding &bull; chandrikawedsxudong.com</p>';
     $html .= '</div></body></html>';
 
-    @mail($to, $subject, $html, $headers);
+    return sendWeddingEmailHtml($to, $subject, $html, $pdo);
+}
+
+function buildGuestInvitationEmailHtml($guestName, $approvedEvents, $passUrl, $isApproval = true) {
+    $scheduleRows = '';
+    $map = [
+        'MEHENDI' => ['🌿 Mehendi Ceremony', 'Sunday, 14 February 2027', '4:00 PM onwards'],
+        'HALDI'   => ['🌼 Haldi Ceremony', 'Monday, 15 February 2027', '9:00 AM onwards'],
+        'WEDDING' => ['👑 Wedding Ceremony', 'Monday, 15 February 2027', '3:00 PM onwards till 10:00 PM'],
+    ];
+    foreach ($approvedEvents as $ev) {
+        $k = strtoupper(trim($ev));
+        if (strpos($k, 'MEH') !== false) $k = 'MEHENDI';
+        elseif (strpos($k, 'HAL') !== false) $k = 'HALDI';
+        elseif (strpos($k, 'WED') !== false || strpos($k, 'BAR') !== false) $k = 'WEDDING';
+        if (isset($map[$k])) {
+            list($title, $date, $time) = $map[$k];
+            $scheduleRows .= '<tr><td style="padding:10px 14px;border-bottom:1px solid #F3E7D5;"><strong style="color:#8C1D24;font-size:15px;">' . $title . '</strong><br><span style="color:#5A4D43;font-size:13px;">' . $date . ' &bull; ' . $time . '</span></td></tr>';
+        }
+    }
+
+    $headline = $isApproval ? 'Your Wedding Invitation is Confirmed!' : 'You Are Warmly Invited!';
+    $intro = $isApproval
+        ? 'With immense joy, we are thrilled to inform you that your invitation request has been <strong>accepted</strong> for the following celebrations:'
+        : 'With immense joy and warm hearts, Chandrika &amp; Xudong joyfully invite you to celebrate our wedding ceremonies with us:';
+
+    return '<!DOCTYPE html><html><body style="margin:0;padding:24px;background-color:#FAF5EB;font-family:Georgia,serif;">'
+        . '<div style="max-width:600px;margin:0 auto;background:#FFFDF9;border:2px solid #D4AF37;border-radius:20px;overflow:hidden;box-shadow:0 12px 35px rgba(140,107,28,0.12);">'
+        . '<div style="background:linear-gradient(135deg,#8C1D24,#5E0A10);padding:28px 24px;text-align:center;color:#FFFDF9;">'
+        . '<p style="margin:0 0 6px 0;font-family:Arial,sans-serif;font-size:10px;letter-spacing:3px;text-transform:uppercase;color:#FDE68A;">SHREE GANESHAYA NAMAHA</p>'
+        . '<h1 style="margin:0;font-size:32px;font-weight:normal;font-style:italic;color:#FFFFFF;">Chandrika &amp; Xudong</h1>'
+        . '<p style="margin:8px 0 0 0;font-size:13px;color:#FDE68A;">14 &amp; 15 February 2027 &bull; Gurugram</p>'
+        . '</div>'
+        . '<div style="padding:28px 24px;color:#231C18;line-height:1.6;">'
+        . '<h2 style="margin:0 0 12px 0;color:#8C1D24;font-size:22px;font-style:italic;">' . $headline . '</h2>'
+        . '<p style="font-size:15px;margin:0 0 14px 0;">Dear <strong>' . htmlspecialchars($guestName) . '</strong>,</p>'
+        . '<p style="font-size:14px;color:#5A4D43;margin:0 0 18px 0;">' . $intro . '</p>'
+        . '<table style="width:100%;border-collapse:collapse;background:#FAF5EB;border:1px solid #EBDDCF;border-radius:12px;margin-bottom:18px;">'
+        . $scheduleRows
+        . '<tr><td style="padding:10px 14px;font-size:13px;color:#5A4D43;"><strong style="color:#8C6B1C;">📍 Venue:</strong> The Club International, Sector 109, Palam Vihar, Gurugram</td></tr>'
+        . '</table>'
+        . '<div style="text-align:center;margin:24px 0;">'
+        . '<a href="' . htmlspecialchars($passUrl) . '" style="display:inline-block;background:linear-gradient(90deg,#8C1D24,#B71C1C);color:#FFFFFF;text-decoration:none;font-family:Arial,sans-serif;font-size:12px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;padding:14px 28px;border-radius:999px;">View Your Invitation Pass</a>'
+        . '</div>'
+        . '<hr style="border:none;border-top:1px solid #EBDDCF;margin:20px 0;">'
+        . '<p style="font-size:12px;color:#8C6B1C;text-align:center;margin:0;">Inquiries: rsvp@chandrikawedsxudong.com &bull; chandrikawedsxudong.com</p>'
+        . '</div></div></body></html>';
+}
+
+function sendTelegramNotification($text, $pdo) {
+    try {
+        $st = $pdo->query("SELECT config_key, config_value FROM config WHERE config_key IN ('TELEGRAM_BOT_TOKEN','TELEGRAM_CHAT_ID')");
+        $tg = [];
+        while ($r = $st->fetch()) $tg[$r['config_key']] = trim($r['config_value']);
+        if (!empty($tg['TELEGRAM_BOT_TOKEN']) && !empty($tg['TELEGRAM_CHAT_ID'])) {
+            $url = "https://api.telegram.org/bot{$tg['TELEGRAM_BOT_TOKEN']}/sendMessage";
+            $ch = curl_init($url);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query(['chat_id' => $tg['TELEGRAM_CHAT_ID'], 'text' => $text]));
+            curl_setopt($ch, CURLOPT_TIMEOUT, 5);
+            @curl_exec($ch);
+            @curl_close($ch);
+        }
+    } catch (Exception $e) {}
 }
 
 // 5. Parse Request Route
@@ -327,7 +558,7 @@ OFFICIAL WEDDING DETAILS:
 - Cultural Etiquette (Indian-Chinese Fusion):
   * International/Chinese guests: Festive pastels or Indian ethnic attire (kurtas/sarees/lehengas) are warmly welcomed. Avoid all-black or plain white funeral attire.
   * Blessings / Gifts: Your warm presence is the greatest gift. Double happiness (双喜) blessings or traditional contributions are gratefully accepted.
-- Escalation & Host: Aditya Rawat & Family. Official contact email: rsvp@chandrikawedsxudong.com.
+- Escalation: The Wedding Host Team. Official contact email: rsvp@chandrikawedsxudong.com.
 
 BEHAVIORAL GUIDELINES:
 - Greet with warmth (and double happiness 🐾✨) when appropriate.
@@ -444,10 +675,303 @@ if (($route === 'inquiry' || (isset($_GET['action']) && $_GET['action'] === 'inq
 
     sendWeddingNotificationEmail(
         "New Wedding Inquiry from $guestName",
-        "Guest Name: $guestName\nContact Info: $contact\nQuestion / Inquiry:\n$query\nTime: " . date('Y-m-d H:i:s')
+        "Guest Name: $guestName\nContact Info: $contact\nQuestion / Inquiry:\n$query\nTime: " . date('Y-m-d H:i:s'),
+        $pdo
     );
 
     echo json_encode(['success' => true, 'id' => $newId, 'message' => 'Inquiry registered successfully']);
+    exit;
+}
+
+// --- GUEST RSVP REQUEST (Guest submits Identifier + Requested Days -> Admin Notified -> Pending Approval) ---
+if ($route === 'rsvp/request' && $method === 'POST') {
+    header('Content-Type: application/json');
+    $body = getJsonInput();
+    $guestName = trim($body['guest_name'] ?? ($body['name'] ?? ''));
+    $email = strtolower(trim($body['email'] ?? ''));
+    $phone = trim($body['phone'] ?? '');
+    $guestCount = max(1, intval($body['guest_count'] ?? 1));
+    $message = trim($body['message'] ?? '');
+    $reqEvents = $body['requested_events'] ?? ['MEHENDI', 'HALDI', 'WEDDING'];
+    if (!is_array($reqEvents) || empty($reqEvents)) {
+        $reqEvents = ['MEHENDI', 'HALDI', 'WEDDING'];
+    }
+    $reqEvents = array_values(array_unique(array_map(function($e) { return strtoupper(trim($e)); }, $reqEvents)));
+
+    if (empty($guestName)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Please enter your name or family name.']);
+        exit;
+    }
+    if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Please enter a valid email address.']);
+        exit;
+    }
+
+    $createdAt = date('c');
+    $reqEventsJson = json_encode($reqEvents);
+
+    // Check if guest already submitted a pending request with this email -> update instead of duplicating
+    $existingStmt = $pdo->prepare("SELECT * FROM rsvps WHERE LOWER(email) = ? ORDER BY id DESC LIMIT 1");
+    $existingStmt->execute([$email]);
+    $existing = $existingStmt->fetch();
+
+    if ($existing && !empty($existing['token'])) {
+        $token = $existing['token'];
+        $id = $existing['id'];
+        $up = $pdo->prepare("UPDATE rsvps SET guest_name = ?, phone = ?, guest_count = ?, message = ?, requested_events = ?, approval_status = 'PENDING_APPROVAL', approved_events = NULL, reviewed_at = NULL, created_at = ? WHERE id = ?");
+        $up->execute([$guestName, $phone, $guestCount, $message, $reqEventsJson, $createdAt, $id]);
+    } else {
+        $token = substr(bin2hex(random_bytes(8)), 0, 12);
+        $ins = $pdo->prepare("INSERT INTO rsvps (guest_name, email, phone, attendance, guest_count, message, token, requested_events, approval_status, created_at) VALUES (?, ?, ?, 'hadir', ?, ?, ?, ?, 'PENDING_APPROVAL', ?)");
+        $ins->execute([$guestName, $email, $phone, $guestCount, $message, $token, $reqEventsJson, $createdAt]);
+        $id = $pdo->lastInsertId();
+    }
+
+    // Notify Admin via Email & Telegram
+    $siteBaseUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'chandrikawedsxudong.com');
+    $evLabelStr = implode(', ', $reqEvents);
+    sendWeddingNotificationEmail(
+        "New RSVP Approval Request: $guestName ($guestCount Guests)",
+        "A wedding guest has requested RSVP confirmation and is awaiting your approval:\n\n"
+        . "Guest Name: $guestName\n"
+        . "Email: $email\n"
+        . "Phone: " . ($phone ?: 'Not provided') . "\n"
+        . "Guests (Pax): $guestCount\n"
+        . "Requested Celebrations: $evLabelStr\n"
+        . ($message ? "Message: $message\n" : "")
+        . "\nReview & Accept in Admin Portal:\n$siteBaseUrl/admin",
+        $pdo
+    );
+    sendTelegramNotification("💌 New RSVP Request!\nGuest: $guestName ($guestCount Pax)\nEmail: $email\nDays: $evLabelStr\nOpen Admin to accept: $siteBaseUrl/admin", $pdo);
+
+    echo json_encode([
+        'success' => true,
+        'id' => intval($id),
+        'token' => $token,
+        'guest_name' => $guestName,
+        'email' => $email,
+        'phone' => $phone,
+        'guest_count' => $guestCount,
+        'requested_events' => $reqEvents,
+        'approval_status' => 'PENDING_APPROVAL',
+        'created_at' => $createdAt
+    ]);
+    exit;
+}
+
+// --- GUEST SIGN IN / STATUS LOOKUP (GET /api/rsvp/lookup?identifier=...) ---
+if ($route === 'rsvp/lookup' && $method === 'GET') {
+    header('Content-Type: application/json');
+    $idRaw = trim($_GET['identifier'] ?? '');
+    if (empty($idRaw)) {
+        echo json_encode(['found' => false]);
+        exit;
+    }
+    $idLower = strtolower($idRaw);
+
+    // 1. Check rsvps requests table by email or token
+    $st = $pdo->prepare("SELECT * FROM rsvps WHERE LOWER(email) = ? OR LOWER(token) = ? ORDER BY id DESC LIMIT 1");
+    $st->execute([$idLower, $idLower]);
+    $req = $st->fetch();
+    if ($req) {
+        $reqEvs = json_decode($req['requested_events'] ?? '[]', true);
+        if (!is_array($reqEvs)) $reqEvs = ['MEHENDI', 'HALDI', 'WEDDING'];
+        $appEvs = !empty($req['approved_events']) ? json_decode($req['approved_events'], true) : null;
+        echo json_encode([
+            'found' => true,
+            'source' => 'request',
+            'id' => intval($req['id']),
+            'name' => $req['guest_name'],
+            'email' => $req['email'],
+            'phone' => $req['phone'],
+            'guest_count' => intval($req['guest_count']),
+            'approval_status' => $req['approval_status'] ?: 'PENDING_APPROVAL',
+            'requested_events' => $reqEvs,
+            'approved_events' => is_array($appEvs) ? $appEvs : null,
+            'token' => $req['token'],
+            'message' => $req['message'],
+            'created_at' => $req['created_at'],
+            'reviewed_at' => $req['reviewed_at']
+        ]);
+        exit;
+    }
+
+    // 2. Check VIP guest_invitations table by token or email
+    $gSt = $pdo->prepare("SELECT * FROM guest_invitations WHERE LOWER(token) = ? OR LOWER(email) = ? ORDER BY id DESC LIMIT 1");
+    $gSt->execute([$idLower, $idLower]);
+    $vip = $gSt->fetch();
+    if ($vip) {
+        $evs = json_decode($vip['events'] ?? '[]', true);
+        if (!is_array($evs)) $evs = array_map('trim', explode(',', $vip['events'] ?? 'MEHENDI,HALDI,WEDDING'));
+        echo json_encode([
+            'found' => true,
+            'source' => 'vip',
+            'name' => $vip['name'],
+            'email' => $vip['email'] ?? null,
+            'approval_status' => 'APPROVED',
+            'approved_events' => $evs,
+            'token' => $vip['token']
+        ]);
+        exit;
+    }
+
+    echo json_encode(['found' => false]);
+    exit;
+}
+
+// --- ADMIN RSVP APPROVAL DECISION + AUTO-EMAIL GUEST (POST /api/rsvp/{id}/decision) ---
+if (preg_match('/^rsvp\/(\d+)\/decision$/', $route, $m) && $method === 'POST') {
+    header('Content-Type: application/json');
+    if (!isAdmin()) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'error' => 'Unauthorized']);
+        exit;
+    }
+
+    $id = intval($m[1]);
+    $body = getJsonInput();
+    $decision = strtoupper(trim($body['decision'] ?? 'APPROVED'));
+    if ($decision !== 'DECLINED') $decision = 'APPROVED';
+
+    $approvedEvents = $body['approvedEvents'] ?? ['MEHENDI', 'HALDI', 'WEDDING'];
+    if (!is_array($approvedEvents) || empty($approvedEvents)) {
+        $approvedEvents = ['WEDDING'];
+    }
+    $approvedEvents = array_values(array_unique(array_map(function($e) { return strtoupper(trim($e)); }, $approvedEvents)));
+    $approvedJson = json_encode($approvedEvents);
+    $reviewedAt = date('c');
+
+    $fetch = $pdo->prepare("SELECT * FROM rsvps WHERE id = ?");
+    $fetch->execute([$id]);
+    $rsvpRow = $fetch->fetch();
+    if (!$rsvpRow) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'error' => 'RSVP request not found']);
+        exit;
+    }
+
+    $token = !empty($rsvpRow['token']) ? $rsvpRow['token'] : generateGuestToken($pdo);
+    $up = $pdo->prepare("UPDATE rsvps SET approval_status = ?, approved_events = ?, reviewed_at = ?, token = ?, attendance = ? WHERE id = ?");
+    $up->execute([
+        $decision,
+        $approvedJson,
+        $reviewedAt,
+        $token,
+        $decision === 'APPROVED' ? 'hadir' : 'tidak_hadir',
+        $id
+    ]);
+
+    // Sync into guest_invitations so guest has an active personal /rsvp/{token} pass showing only accepted days!
+    $vipCheck = $pdo->prepare("SELECT id FROM guest_invitations WHERE token = ?");
+    $vipCheck->execute([$token]);
+    $vipId = $vipCheck->fetchColumn();
+    $vipRsvpStatus = ($decision === 'APPROVED' ? 'ATTENDING' : 'NOT_ATTENDING');
+    if ($vipId) {
+        $pdo->prepare("UPDATE guest_invitations SET name = ?, email = ?, events = ?, rsvp_status = ?, status = 'ACTIVE', updated_at = ? WHERE id = ?")
+            ->execute([$rsvpRow['guest_name'], $rsvpRow['email'] ?? null, $approvedJson, $vipRsvpStatus, $reviewedAt, $vipId]);
+    } else {
+        $pdo->prepare("INSERT INTO guest_invitations (name, email, type, token, phone, status, rsvp_status, events, message, responded_at, created_at, updated_at) VALUES (?, ?, 'FAMILY', ?, ?, 'ACTIVE', ?, ?, ?, ?, ?, ?)")
+            ->execute([$rsvpRow['guest_name'], $rsvpRow['email'] ?? null, $token, $rsvpRow['phone'] ?? null, $vipRsvpStatus, $approvedJson, $rsvpRow['message'] ?? null, $reviewedAt, $reviewedAt, $reviewedAt]);
+    }
+
+    $emailSent = false;
+    $emailMethod = '';
+    $emailError = '';
+    $guestEmail = trim($rsvpRow['email'] ?? '');
+    if ($decision === 'APPROVED' && !empty($guestEmail) && filter_var($guestEmail, FILTER_VALIDATE_EMAIL)) {
+        $siteBaseUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'chandrikawedsxudong.com');
+        $passUrl = rtrim($siteBaseUrl, '/') . '/rsvp/' . $token;
+        $html = buildGuestInvitationEmailHtml($rsvpRow['guest_name'], $approvedEvents, $passUrl, true);
+        list($emailSent, $emailMethod, $emailError) = sendWeddingEmailHtml(
+            $guestEmail,
+            "Invitation Accepted! Chandrika & Xudong's Wedding Celebration",
+            $html,
+            $pdo
+        );
+    }
+
+    echo json_encode([
+        'success' => true,
+        'id' => $id,
+        'approval_status' => $decision,
+        'approved_events' => $approvedEvents,
+        'token' => $token,
+        'emailSent' => $emailSent,
+        'emailMethod' => $emailMethod,
+        'emailError' => $emailError,
+        'emailRecipient' => $guestEmail
+    ]);
+    exit;
+}
+
+// --- ADMIN CRUD FOR RSVPs & WISHES (POST /api/admin) ---
+if ($route === 'admin' && $method === 'POST') {
+    header('Content-Type: application/json');
+    if (!isAdmin()) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'error' => 'Unauthorized']);
+        exit;
+    }
+    $body = getJsonInput();
+    $action = $body['action'] ?? '';
+    $ids = is_array($body['ids'] ?? null) ? array_map('intval', $body['ids']) : [];
+
+    if ($action === 'delete_rsvp' && !empty($ids)) {
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $pdo->prepare("DELETE FROM rsvps WHERE id IN ($in)")->execute($ids);
+        echo json_encode(['success' => true]);
+        exit;
+    }
+    if ($action === 'delete_wish' && !empty($ids)) {
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $pdo->prepare("DELETE FROM wishes WHERE id IN ($in)")->execute($ids);
+        echo json_encode(['success' => true]);
+        exit;
+    }
+    if ($action === 'update_rsvp' && !empty($body['id'])) {
+        $id = intval($body['id']);
+        $d = $body['data'] ?? [];
+        $pdo->prepare("UPDATE rsvps SET guest_name = ?, attendance = ?, guest_count = ?, message = ? WHERE id = ?")
+            ->execute([trim($d['guest_name'] ?? ''), $d['attendance'] ?? 'hadir', intval($d['guest_count'] ?? 1), trim($d['message'] ?? ''), $id]);
+        echo json_encode(['success' => true]);
+        exit;
+    }
+    if ($action === 'update_wish' && !empty($body['id'])) {
+        $id = intval($body['id']);
+        $d = $body['data'] ?? [];
+        $pdo->prepare("UPDATE wishes SET name = ?, message = ? WHERE id = ?")
+            ->execute([trim($d['name'] ?? ''), trim($d['message'] ?? ''), $id]);
+        echo json_encode(['success' => true]);
+        exit;
+    }
+    echo json_encode(['success' => false, 'error' => 'Unknown admin action']);
+    exit;
+}
+
+// --- CSV EXPORTS ---
+if ($route === 'export-rsvp' && $method === 'GET') {
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="wedding_rsvps.csv"');
+    $out = fopen('php://output', 'w');
+    fputcsv($out, ['ID', 'Guest Name', 'Email', 'Phone', 'Guests', 'Approval Status', 'Requested Events', 'Approved Events', 'Message', 'Created At']);
+    foreach ($pdo->query("SELECT * FROM rsvps ORDER BY id DESC") as $r) {
+        fputcsv($out, [$r['id'], $r['guest_name'], $r['email'] ?? '', $r['phone'] ?? '', $r['guest_count'], $r['approval_status'] ?? 'PENDING_APPROVAL', $r['requested_events'] ?? '', $r['approved_events'] ?? '', $r['message'] ?? '', $r['created_at'] ?? '']);
+    }
+    fclose($out);
+    exit;
+}
+
+if ($route === 'export-wishes' && $method === 'GET') {
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="wedding_wishes.csv"');
+    $out = fopen('php://output', 'w');
+    fputcsv($out, ['ID', 'Sender Name', 'Message', 'Created At']);
+    foreach ($pdo->query("SELECT * FROM wishes ORDER BY id DESC") as $w) {
+        fputcsv($out, [$w['id'], $w['name'], $w['message'], $w['created_at'] ?? '']);
+    }
+    fclose($out);
     exit;
 }
 
@@ -466,28 +990,34 @@ if ($route === 'rsvp' || preg_match('/^rsvp\/?$/', $route)) {
             echo json_encode(['success' => false, 'error' => 'Guest name is required']);
             exit;
         }
+        $email = strtolower(trim($body['email'] ?? ''));
         $phone = $body['phone'] ?? '';
         $attendance = $body['attendance'] ?? 'hadir';
         $guestCount = intval($body['guest_count'] ?? 1);
         $message = $body['message'] ?? '';
         $createdAt = date('c');
+        $token = substr(bin2hex(random_bytes(8)), 0, 12);
 
-        $stmt = $pdo->prepare("INSERT INTO rsvps (guest_name, phone, attendance, guest_count, message, created_at) VALUES (?, ?, ?, ?, ?, ?)");
-        $stmt->execute([$guestName, $phone, $attendance, $guestCount, $message, $createdAt]);
+        $stmt = $pdo->prepare("INSERT INTO rsvps (guest_name, email, phone, attendance, guest_count, message, token, approval_status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING_APPROVAL', ?)");
+        $stmt->execute([$guestName, $email ?: null, $phone, $attendance, $guestCount, $message, $token, $createdAt]);
         $newId = $pdo->lastInsertId();
 
         sendWeddingNotificationEmail(
             "New RSVP Received from $guestName ($attendance)",
-            "Guest Name: $guestName\nRSVP Status: $attendance\nTotal Guests: $guestCount\nPhone: $phone\nPersonal Wishes:\n$message\nTime: " . date('Y-m-d H:i:s')
+            "Guest Name: $guestName\nEmail: $email\nRSVP Status: $attendance\nTotal Guests: $guestCount\nPhone: $phone\nPersonal Wishes:\n$message\nTime: " . date('Y-m-d H:i:s'),
+            $pdo
         );
 
         echo json_encode([
             'success' => true,
             'id' => $newId,
             'guest_name' => $guestName,
+            'email' => $email,
             'phone' => $phone,
             'attendance' => $attendance,
             'guest_count' => $guestCount,
+            'approval_status' => 'PENDING_APPROVAL',
+            'token' => $token,
             'message' => $message,
             'created_at' => $createdAt
         ]);
@@ -535,6 +1065,7 @@ function formatGuestResponse($row, $members, $siteBaseUrl) {
     return [
         'id' => intval($row['id']),
         'name' => $row['name'],
+        'email' => $row['email'] ?? null,
         'type' => $row['type'] ?? 'FAMILY',
         'token' => $row['token'],
         'rsvpLink' => $rsvpLink,
@@ -604,13 +1135,14 @@ if ($route === 'guests/bulk' && $method === 'POST') {
 
         $type = strtoupper(trim($item['type'] ?? 'FAMILY'));
         if ($type !== 'INDIVIDUAL') $type = 'FAMILY';
+        $email = !empty($item['email']) ? strtolower(trim($item['email'])) : null;
         $token = generateGuestToken($pdo);
         $events = $item['allowedEvents'] ?? ['MEHENDI', 'HALDI', 'WEDDING'];
         $eventsJson = is_array($events) ? json_encode($events) : $events;
         $createdAt = date('c');
 
-        $ins = $pdo->prepare("INSERT INTO guest_invitations (name, type, token, status, rsvp_status, events, created_at, updated_at) VALUES (?, ?, ?, 'ACTIVE', 'PENDING', ?, ?, ?)");
-        $ins->execute([$name, $type, $token, $eventsJson, $createdAt, $createdAt]);
+        $ins = $pdo->prepare("INSERT INTO guest_invitations (name, email, type, token, status, rsvp_status, events, created_at, updated_at) VALUES (?, ?, ?, ?, 'ACTIVE', 'PENDING', ?, ?, ?)");
+        $ins->execute([$name, $email, $type, $token, $eventsJson, $createdAt, $createdAt]);
         $guestId = $pdo->lastInsertId();
 
         $membersList = [];
@@ -632,6 +1164,7 @@ if ($route === 'guests/bulk' && $method === 'POST') {
         $row = [
             'id' => $guestId,
             'name' => $name,
+            'email' => $email,
             'type' => $type,
             'token' => $token,
             'status' => 'ACTIVE',
@@ -663,13 +1196,14 @@ if ($route === 'guests' && $method === 'POST') {
 
     $type = strtoupper(trim($body['type'] ?? 'FAMILY'));
     if ($type !== 'INDIVIDUAL') $type = 'FAMILY';
+    $email = !empty($body['email']) ? strtolower(trim($body['email'])) : null;
     $token = generateGuestToken($pdo);
     $events = $body['allowedEvents'] ?? ['MEHENDI', 'HALDI', 'WEDDING'];
     $eventsJson = is_array($events) ? json_encode($events) : $events;
     $createdAt = date('c');
 
-    $ins = $pdo->prepare("INSERT INTO guest_invitations (name, type, token, status, rsvp_status, events, created_at, updated_at) VALUES (?, ?, ?, 'ACTIVE', 'PENDING', ?, ?, ?)");
-    $ins->execute([$name, $type, $token, $eventsJson, $createdAt, $createdAt]);
+    $ins = $pdo->prepare("INSERT INTO guest_invitations (name, email, type, token, status, rsvp_status, events, created_at, updated_at) VALUES (?, ?, ?, ?, 'ACTIVE', 'PENDING', ?, ?, ?)");
+    $ins->execute([$name, $email, $type, $token, $eventsJson, $createdAt, $createdAt]);
     $guestId = $pdo->lastInsertId();
 
     $membersList = [];
@@ -691,6 +1225,7 @@ if ($route === 'guests' && $method === 'POST') {
     $row = [
         'id' => $guestId,
         'name' => $name,
+        'email' => $email,
         'type' => $type,
         'token' => $token,
         'status' => 'ACTIVE',
@@ -703,6 +1238,60 @@ if ($route === 'guests' && $method === 'POST') {
 
     http_response_code(201);
     echo json_encode(formatGuestResponse($row, $membersList, $siteBaseUrl));
+    exit;
+}
+
+// --- GUESTS: SEND INVITATION EMAIL TO SINGLE GUEST (/api/guests/{id}/send-email) ---
+if (preg_match('/^guests\/(\d+)\/send-email$/', $route, $m) && $method === 'POST') {
+    header('Content-Type: application/json');
+    if (!isAdmin()) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'error' => 'Unauthorized']);
+        exit;
+    }
+    $id = intval($m[1]);
+    $st = $pdo->prepare("SELECT * FROM guest_invitations WHERE id = ?");
+    $st->execute([$id]);
+    $g = $st->fetch();
+    if (!$g || empty($g['email']) || !filter_var($g['email'], FILTER_VALIDATE_EMAIL)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Guest email not found or invalid']);
+        exit;
+    }
+    $events = json_decode($g['events'] ?? '[]', true);
+    if (!is_array($events) || empty($events)) $events = ['MEHENDI', 'HALDI', 'WEDDING'];
+    $siteBaseUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'chandrikawedsxudong.com');
+    $passUrl = rtrim($siteBaseUrl, '/') . '/rsvp/' . $g['token'];
+    $html = buildGuestInvitationEmailHtml($g['name'], $events, $passUrl, false);
+    list($ok, $methodUsed, $err) = sendWeddingEmailHtml($g['email'], "Wedding Invitation: Chandrika & Xudong", $html, $pdo);
+    echo json_encode(['success' => $ok, 'method' => $methodUsed, 'error' => $err]);
+    exit;
+}
+
+// --- GUESTS: BULK SEND INVITATION EMAILS (/api/guests/bulk-email) ---
+if ($route === 'guests/bulk-email' && $method === 'POST') {
+    header('Content-Type: application/json');
+    if (!isAdmin()) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'error' => 'Unauthorized']);
+        exit;
+    }
+    $body = getJsonInput();
+    $guestIds = is_array($body['guestIds'] ?? null) ? array_map('intval', $body['guestIds']) : [];
+    $rows = $pdo->query("SELECT * FROM guest_invitations WHERE email IS NOT NULL AND email != ''")->fetchAll();
+    $siteBaseUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'chandrikawedsxudong.com');
+    $sentCount = 0;
+    foreach ($rows as $g) {
+        if (!empty($guestIds) && !in_array(intval($g['id']), $guestIds)) continue;
+        if (!filter_var($g['email'], FILTER_VALIDATE_EMAIL)) continue;
+        $events = json_decode($g['events'] ?? '[]', true);
+        if (!is_array($events) || empty($events)) $events = ['MEHENDI', 'HALDI', 'WEDDING'];
+        $passUrl = rtrim($siteBaseUrl, '/') . '/rsvp/' . $g['token'];
+        $html = buildGuestInvitationEmailHtml($g['name'], $events, $passUrl, false);
+        list($ok) = sendWeddingEmailHtml($g['email'], "Wedding Invitation: Chandrika & Xudong", $html, $pdo);
+        if ($ok) $sentCount++;
+    }
+    echo json_encode(['success' => true, 'sentCount' => $sentCount]);
     exit;
 }
 
@@ -865,7 +1454,8 @@ if (preg_match('/^rsvp\/([^\/]+)$/', $route, $m)) {
 
         sendWeddingNotificationEmail(
             "Personalized RSVP: {$inv['name']} ($rsvpStatus)",
-            "Guest / Family: {$inv['name']}\nStatus: $rsvpStatus\nAttending Members Count: $attendingCount\nWishes / Message:\n$message\nToken: $token\nTime: " . date('Y-m-d H:i:s')
+            "Guest / Family: {$inv['name']}\nStatus: $rsvpStatus\nAttending Members Count: $attendingCount\nWishes / Message:\n$message\nToken: $token\nTime: " . date('Y-m-d H:i:s'),
+            $pdo
         );
 
         echo json_encode([

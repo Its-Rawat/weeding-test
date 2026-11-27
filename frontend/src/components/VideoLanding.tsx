@@ -197,10 +197,8 @@ const VideoLanding: React.FC<VideoLandingProps> = ({
         autoPlay
         loop
         muted
-        defaultMuted
         playsInline
-        webkit-playsinline="true"
-        preload="auto"
+        preload="metadata"
         poster="/Short_LandingPageVid_poster.jpg"
         onClick={handleToggleSound}
         onLoadedData={() => {
@@ -214,14 +212,12 @@ const VideoLanding: React.FC<VideoLandingProps> = ({
             videoRef.current.play().catch(() => {});
           }
         }}
-        className={`absolute inset-0 w-full h-full object-cover md:object-contain max-w-lg md:mx-auto cursor-pointer z-10 transition-opacity duration-700 ${
-          videoLoaded ? "opacity-100" : "opacity-90"
+        className={`absolute inset-0 w-full h-full object-cover md:object-contain max-w-lg md:mx-auto cursor-pointer z-10 transition-opacity duration-500 ${
+          videoLoaded ? "opacity-100" : "opacity-95"
         }`}
       >
         <source src={videoSrc} type="video/mp4" />
         <source src="/Short_LandingPageVid.mp4" type="video/mp4" />
-        <source src="/OpeningLandingVideo.mp4" type="video/mp4" />
-        <source src="/Short_LandingPageVid_15Feb.mp4" type="video/mp4" />
       </video>
 
       {/* TOP: COMPACT SKICKER 25 MUSIC EQUALIZER TOGGLE */}

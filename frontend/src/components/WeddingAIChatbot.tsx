@@ -138,7 +138,7 @@ export const WeddingAIChatbot: React.FC<WeddingAIChatbotProps> = ({ guestName })
       q.includes("date")
     ) {
       return {
-        reply: `⏰ **Ceremony Schedule & Timings:**\n\n🌿 **Mehendi Ceremony**\n• Sunday, 14 February 2027 • 04:00 PM onwards\n• Venue: Royal Courtyard, The Club International\n\n🌼 **Haldi Ceremony**\n• Monday, 15 February 2027 • 10:00 AM onwards\n• Venue: Poolside Pavilion\n\n👑 **Wedding Ceremony**\n• Monday, 15 February 2027\n• Baraat Procession: 07:00 PM\n• Wedding Ceremony: 08:30 PM under the Grand Mandap`,
+        reply: `⏰ **Ceremony Schedule & Timings:**\n\n🌿 **Mehendi Ceremony**\n• Sunday, 14 February 2027 • 4:00 PM onwards\n• Venue: The Club International\n\n🌼 **Haldi Ceremony**\n• Monday, 15 February 2027 • 9:00 AM onwards\n• Venue: The Club International\n\n👑 **Wedding Ceremony**\n• Monday, 15 February 2027 • 3:00 PM onwards till 10:00 PM\n• Venue: The Club International`,
       };
     }
 
@@ -192,11 +192,10 @@ export const WeddingAIChatbot: React.FC<WeddingAIChatbotProps> = ({ guestName })
       q.includes("phone") ||
       q.includes("email") ||
       q.includes("host") ||
-      q.includes("aditya") ||
       q.includes("help")
     ) {
       return {
-        reply: `👤 **Wedding Hosts & Inquiries:**\n\n• **Host:** Aditya Rawat & Family\n• **Official Mail:** ${BUSINESS_EMAIL}\n\nIf you have any urgent request, feel free to submit it right here and I'll forward it directly to the host inbox!`,
+        reply: `👤 **Wedding Concierge & Inquiries:**\n\n• **Official Mail:** ${BUSINESS_EMAIL}\n\nIf you have any urgent request, feel free to submit it right here and I'll forward it directly to the wedding host team!`,
         action: { type: "escalate", data: { originalQuery: rawQuery } },
       };
     }
@@ -318,7 +317,7 @@ export const WeddingAIChatbot: React.FC<WeddingAIChatbotProps> = ({ guestName })
           {
             id: "escalated-" + Date.now(),
             sender: "bot",
-            text: `✅ **Sent to ${BUSINESS_EMAIL}!**\n\nAditya and our wedding team have received your query and will reply to you as soon as possible.`,
+            text: `✅ **Sent to ${BUSINESS_EMAIL}!**\n\nOur wedding host team has received your query and will reply to you as soon as possible.`,
             timestamp: "Just now",
           },
         ]);
