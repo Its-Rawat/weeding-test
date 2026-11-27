@@ -300,18 +300,27 @@ const SettingsTab: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [jsonErrors, setJsonErrors] = useState<Record<string, string>>({});
+  const [testEmailTo, setTestEmailTo] = useState("");
+  const [testingEmail, setTestingEmail] = useState(false);
+  const [testEmailResult, setTestEmailResult] = useState<{ ok: boolean; msg: string } | null>(null);
 
   useEffect(() => {
-    fetch("/api/config/full", { credentials: "include" })
-      .then((r) => r.json())
+    const hdrs = { "X-Admin-Key": "wedding2027" };
+    fetch("/api/config/full", { headers: hdrs, credentials: "include" })
+      .then((r) => {
+        if (!r.ok) throw new Error("Fallback");
+        return r.json();
+      })
       .then((full) => {
         setRawConfig(full || {});
+        if (full?.ADMIN_NOTIFY_EMAIL) setTestEmailTo(full.ADMIN_NOTIFY_EMAIL);
         setLoading(false);
       })
       .catch(() => {
-        fetch("/api/config", { credentials: "include" })
+        fetch("/api/config", { headers: hdrs, credentials: "include" })
           .then((r) => r.json())
           .then((data) => {
             setRawConfig(data || {});
@@ -352,10 +361,14 @@ const SettingsTab: React.FC = () => {
     if (hasError) return;
 
     setSaving(true);
+    setSaveError(null);
     try {
       const res = await fetch("/api/config", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Admin-Key": "wedding2027",
+        },
         credentials: "include",
         body: JSON.stringify(rawConfig),
       });
@@ -363,9 +376,75 @@ const SettingsTab: React.FC = () => {
         invalidateConfigCache();
         setSaved(true);
         setTimeout(() => setSaved(false), 3000);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setSaveError(err.error || `Failed to save settings (${res.status})`);
       }
+    } catch {
+      setSaveError("Network error while saving settings.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    const target = (testEmailTo || rawConfig.ADMIN_NOTIFY_EMAIL || "").trim();
+    if (!target || !target.includes("@")) {
+      setTestEmailResult({ ok: false, msg: "Enter a valid email address above to receive the test email." });
+      return;
+    }
+    setTestingEmail(true);
+    setTestEmailResult(null);
+    try {
+      // Save SMTP settings first so DB stays synced even if user tests directly
+      await fetch("/api/config", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Admin-Key": "wedding2027",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          ADMIN_NOTIFY_EMAIL: rawConfig.ADMIN_NOTIFY_EMAIL ?? "",
+          SMTP_HOST: rawConfig.SMTP_HOST ?? "",
+          SMTP_PORT: rawConfig.SMTP_PORT ?? "",
+          SMTP_USER: rawConfig.SMTP_USER ?? "",
+          SMTP_PASS: rawConfig.SMTP_PASS ?? "",
+          SMTP_FROM_EMAIL: rawConfig.SMTP_FROM_EMAIL ?? "",
+        }),
+      });
+      const res = await fetch("/api/test-email", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Admin-Key": "wedding2027",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          to: target,
+          SMTP_HOST: rawConfig.SMTP_HOST ?? "",
+          SMTP_PORT: rawConfig.SMTP_PORT ?? "",
+          SMTP_USER: rawConfig.SMTP_USER ?? "",
+          SMTP_PASS: rawConfig.SMTP_PASS ?? "",
+          SMTP_FROM_EMAIL: rawConfig.SMTP_FROM_EMAIL ?? "",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setTestEmailResult({
+          ok: true,
+          msg: `Test email sent to ${target} via ${data.method === "smtp" ? "SMTP" : data.method || "server"}! Check Inbox/Spam.`,
+        });
+      } else {
+        setTestEmailResult({
+          ok: false,
+          msg: data.error || "Email test failed. Verify your SMTP Host, Port (465), Username, and Password.",
+        });
+      }
+    } catch {
+      setTestEmailResult({ ok: false, msg: "Network error testing email." });
+    } finally {
+      setTestingEmail(false);
     }
   };
 
@@ -767,7 +846,116 @@ const SettingsTab: React.FC = () => {
         </div>
       </div>
 
-      {/* Card 5: Optional Advanced Settings (Collapsible) */}
+      {/* Card 5: Email Delivery & SMTP Setup (Prominent so RSVP confirmations deliver reliably) */}
+      <div className="rounded-3xl border border-[#D4AF37]/40 bg-white p-6 shadow-xs space-y-4">
+        <div className="flex items-center gap-2 border-b border-amber-900/10 pb-3">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#8C1D24]/10 text-[#8C1D24]">
+            <Mail className="h-4 w-4" />
+          </span>
+          <div>
+            <h3 className="font-serif text-base font-bold italic text-[#231C18]">
+              Email Notification Setup (RSVP Acceptance &amp; Invitations)
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              For Hostinger mailbox <code>rsvp@chandrikawedsxudong.com</code>: use Host <code>smtp.hostinger.com</code>, Port <code>465</code>, Username <code>rsvp@chandrikawedsxudong.com</code>, and your mailbox password.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              Admin Notification Email
+            </label>
+            <input
+              type="email"
+              value={rawConfig.ADMIN_NOTIFY_EMAIL ?? ""}
+              onChange={(e) => handleChange("ADMIN_NOTIFY_EMAIL", e.target.value)}
+              placeholder="rsvp@chandrikawedsxudong.com"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs outline-none focus:border-amber-600 focus:bg-white"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              SMTP Host &amp; Port
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={rawConfig.SMTP_HOST ?? ""}
+                onChange={(e) => handleChange("SMTP_HOST", e.target.value)}
+                placeholder="smtp.hostinger.com"
+                className="flex-1 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs font-mono outline-none focus:border-amber-600 focus:bg-white"
+              />
+              <input
+                type="text"
+                value={rawConfig.SMTP_PORT ?? ""}
+                onChange={(e) => handleChange("SMTP_PORT", e.target.value)}
+                placeholder="465"
+                className="w-20 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs font-mono outline-none focus:border-amber-600 focus:bg-white"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              SMTP Username / Email
+            </label>
+            <input
+              type="text"
+              value={rawConfig.SMTP_USER ?? ""}
+              onChange={(e) => handleChange("SMTP_USER", e.target.value)}
+              placeholder="rsvp@chandrikawedsxudong.com"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs font-mono outline-none focus:border-amber-600 focus:bg-white"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              SMTP Password
+            </label>
+            <input
+              type="password"
+              value={rawConfig.SMTP_PASS ?? ""}
+              onChange={(e) => handleChange("SMTP_PASS", e.target.value)}
+              placeholder="Mailbox password for rsvp@chandrikawedsxudong.com"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs font-mono outline-none focus:border-amber-600 focus:bg-white"
+            />
+          </div>
+        </div>
+
+        {/* Built-in Test Email Action */}
+        <div className="pt-2 border-t border-amber-900/10 flex flex-col sm:flex-row gap-2 sm:items-center">
+          <input
+            type="email"
+            value={testEmailTo}
+            onChange={(e) => setTestEmailTo(e.target.value)}
+            placeholder="Enter your email to test delivery (e.g. yourname@gmail.com)"
+            className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-amber-600"
+          />
+          <button
+            type="button"
+            disabled={testingEmail}
+            onClick={handleSendTestEmail}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-900 hover:bg-amber-950 px-4 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+          >
+            {testingEmail ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
+            <span>{testingEmail ? "Testing..." : "Save & Send Test Email"}</span>
+          </button>
+        </div>
+
+        {testEmailResult && (
+          <div
+            className={`rounded-xl px-3.5 py-2.5 text-xs font-medium border ${
+              testEmailResult.ok
+                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                : "bg-rose-50 border-rose-200 text-rose-800"
+            }`}
+          >
+            {testEmailResult.msg}
+          </div>
+        )}
+      </div>
+
+      {/* Card 6: Optional Advanced Settings (Collapsible) */}
       <div className="rounded-3xl border border-amber-900/10 bg-white overflow-hidden shadow-xs">
         <button
           type="button"
@@ -797,79 +985,7 @@ const SettingsTab: React.FC = () => {
         {showAdvanced && (
           <div className="p-6 pt-0 border-t border-amber-900/10 space-y-4">
             <div className="rounded-xl bg-amber-50/70 p-3.5 border border-amber-200/50 text-[11px] text-amber-800">
-              Note: These fields configure email notifications (SMTP), background integrations, and raw widgets.
-            </div>
-
-            {/* Email / SMTP Server Settings */}
-            <div className="rounded-2xl border border-amber-200/70 bg-[#FAF7F2] p-4 space-y-3">
-              <div className="flex items-center gap-2">
-                <Mail className="h-4 w-4 text-[#8C1D24]" />
-                <h4 className="font-serif text-sm font-bold text-[#231C18]">
-                  Email Delivery Settings (Optional SMTP)
-                </h4>
-              </div>
-              <p className="text-[11px] text-slate-500">
-                Leave blank to use default Hostinger webmail (<code>mail()</code>), or enter your SMTP details (e.g., <code>smtp.hostinger.com</code>) for guaranteed Inbox delivery when accepting guest RSVPs.
-              </p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                    Admin Notification Email
-                  </label>
-                  <input
-                    type="email"
-                    value={rawConfig.ADMIN_NOTIFY_EMAIL ?? ""}
-                    onChange={(e) => handleChange("ADMIN_NOTIFY_EMAIL", e.target.value)}
-                    placeholder="rsvp@chandrikawedsxudong.com"
-                    className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs outline-none focus:border-amber-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                    SMTP Host &amp; Port
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={rawConfig.SMTP_HOST ?? ""}
-                      onChange={(e) => handleChange("SMTP_HOST", e.target.value)}
-                      placeholder="smtp.hostinger.com"
-                      className="flex-1 rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-mono outline-none focus:border-amber-600"
-                    />
-                    <input
-                      type="text"
-                      value={rawConfig.SMTP_PORT ?? ""}
-                      onChange={(e) => handleChange("SMTP_PORT", e.target.value)}
-                      placeholder="465"
-                      className="w-20 rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-mono outline-none focus:border-amber-600"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                    SMTP Username / Email
-                  </label>
-                  <input
-                    type="text"
-                    value={rawConfig.SMTP_USER ?? ""}
-                    onChange={(e) => handleChange("SMTP_USER", e.target.value)}
-                    placeholder="rsvp@chandrikawedsxudong.com"
-                    className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-mono outline-none focus:border-amber-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                    SMTP Password
-                  </label>
-                  <input
-                    type="password"
-                    value={rawConfig.SMTP_PASS ?? ""}
-                    onChange={(e) => handleChange("SMTP_PASS", e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-mono outline-none focus:border-amber-600"
-                  />
-                </div>
-              </div>
+              Note: These fields configure background integrations and raw widgets.
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -958,6 +1074,11 @@ const SettingsTab: React.FC = () => {
       </div>
 
       {/* Bottom Save Action */}
+      {saveError && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+          {saveError}
+        </div>
+      )}
       <div className="flex justify-end pt-2 pb-8">
         <button
           onClick={handleSave}
@@ -1027,6 +1148,7 @@ export const AdminDashboard = ({
   // RSVP Approval Workflow state
   const [reviewingId, setReviewingId] = useState<number | null>(null);
   const [selectedEventsMap, setSelectedEventsMap] = useState<Record<number, string[]>>({});
+  const [emailWarning, setEmailWarning] = useState<string | null>(null);
   const [adminToast, setAdminToast] = useState<{ message: string; type: "success" | "error" } | null>(
     null
   );
@@ -1099,12 +1221,23 @@ export const AdminDashboard = ({
           )
         );
         if (decision === "APPROVED") {
-          const emailNote = item.email
-            ? json.emailSent
+          if (item.email && !json.emailSent) {
+            const errDetail =
+              json.emailError || "Server mail() is blocked. Configure SMTP password in Wedding Details.";
+            setEmailWarning(
+              `${item.guest_name} was approved, but the confirmation email to ${item.email} failed: ${errDetail}`
+            );
+            showToast(
+              `Accepted ${item.guest_name}, but email failed to send — configure SMTP in Wedding Details.`,
+              "error"
+            );
+          } else {
+            setEmailWarning(null);
+            const emailNote = item.email
               ? `Confirmation email sent to ${item.email}!`
-              : `Approved for ${chosenEvents.join(", ")} (Note: check SMTP settings if email didn't deliver).`
-            : `Approved for ${chosenEvents.join(", ")}.`;
-          showToast(`Accepted ${item.guest_name}! ${emailNote}`, "success");
+              : `Approved for ${chosenEvents.join(", ")}.`;
+            showToast(`Accepted ${item.guest_name}! ${emailNote}`, "success");
+          }
         } else {
           showToast(`Declined RSVP request for ${item.guest_name}.`, "success");
         }
@@ -1248,6 +1381,31 @@ export const AdminDashboard = ({
       {/* Tab 1: Guests & Invitations */}
       {activeTab === "guests" && (
         <div className="space-y-5">
+          {emailWarning && (
+            <div className="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                <span>{emailWarning}</span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("settings")}
+                  className="rounded-lg bg-[#8C1D24] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#750D14] transition cursor-pointer"
+                >
+                  Open Email Settings
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEmailWarning(null)}
+                  className="rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Sub-view switcher for Personalized vs RSVP Approval Requests */}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
             <div className="inline-flex rounded-xl bg-white border border-amber-900/10 p-1 shadow-2xs">

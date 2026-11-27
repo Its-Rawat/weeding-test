@@ -254,64 +254,146 @@ function getJsonInput() {
 }
 
 function sendSmtpEmailNative($host, $port, $user, $pass, $fromEmail, $fromName, $to, $subject, $htmlBody) {
-    $transport = (intval($port) === 465 ? 'ssl://' : '') . $host;
+    $portNum = intval($port) ?: 465;
+    $useSsl = ($portNum === 465);
+    $scheme = $useSsl ? 'ssl://' : 'tcp://';
     $errno = 0;
     $errstr = '';
-    $fp = @fsockopen($transport, intval($port) ?: 465, $errno, $errstr, 12);
-    if (!$fp) return [false, "Connect failed: $errstr ($errno)"];
+
+    $ctx = stream_context_create([
+        'ssl' => [
+            'verify_peer' => false,
+            'verify_peer_name' => false,
+            'allow_self_signed' => true,
+        ],
+    ]);
+
+    $fp = @stream_socket_client($scheme . $host . ':' . $portNum, $errno, $errstr, 15, STREAM_CLIENT_CONNECT, $ctx);
+    if (!$fp) {
+        return [false, "SMTP connect failed ($host:$portNum): $errstr ($errno)"];
+    }
+    stream_set_timeout($fp, 15);
 
     $read = function() use ($fp) {
         $data = '';
-        while ($str = fgets($fp, 515)) {
+        while (!feof($fp)) {
+            $str = @fgets($fp, 515);
+            if ($str === false) break;
             $data .= $str;
-            if (substr($str, 3, 1) === ' ') break;
+            if (strlen($str) >= 4 && substr($str, 3, 1) === ' ') break;
         }
         return $data;
     };
     $cmd = function($c) use ($fp, $read) {
-        fwrite($fp, $c . "\r\n");
+        @fwrite($fp, $c . "\r\n");
         return $read();
     };
 
-    $read();
-    $res = $cmd("EHLO " . ($_SERVER['HTTP_HOST'] ?? 'localhost'));
-    if (intval($port) === 587 && stripos($res, 'STARTTLS') !== false) {
-        $cmd("STARTTLS");
-        @stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLS_CLIENT);
-        $cmd("EHLO " . ($_SERVER['HTTP_HOST'] ?? 'localhost'));
-    }
-    $cmd("AUTH LOGIN");
-    $cmd(base64_encode($user));
-    $authRes = $cmd(base64_encode($pass));
-    if (strpos($authRes, '235') !== 0) {
+    $banner = $read();
+    if (strpos($banner, '220') !== 0) {
         fclose($fp);
-        return [false, "SMTP Auth failed: " . trim($authRes)];
+        return [false, "SMTP greeting failed: " . trim($banner ?: 'No response')];
     }
 
-    $cmd("MAIL FROM:<$fromEmail>");
+    $ehloHost = preg_replace('/[^a-zA-Z0-9.-]/', '', explode(':', $_SERVER['HTTP_HOST'] ?? 'chandrikawedsxudong.com')[0]) ?: 'chandrikawedsxudong.com';
+    $res = $cmd("EHLO $ehloHost");
+    if (strpos($res, '250') !== 0) {
+        $res = $cmd("HELO $ehloHost");
+    }
+
+    if (!$useSsl && stripos($res, 'STARTTLS') !== false) {
+        $tlsRes = $cmd("STARTTLS");
+        if (strpos($tlsRes, '220') !== 0) {
+            fclose($fp);
+            return [false, "SMTP STARTTLS failed: " . trim($tlsRes)];
+        }
+        $cryptoMethod = STREAM_CRYPTO_METHOD_TLS_CLIENT;
+        if (defined('STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT')) $cryptoMethod |= STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT;
+        if (defined('STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT')) $cryptoMethod |= STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT;
+        if (!@stream_socket_enable_crypto($fp, true, $cryptoMethod)) {
+            fclose($fp);
+            return [false, "SMTP TLS encryption handshake failed on port $portNum"];
+        }
+        $cmd("EHLO $ehloHost");
+    }
+
+    $authInit = $cmd("AUTH LOGIN");
+    $authed = false;
+    $lastAuthErr = $authInit;
+    if (strpos($authInit, '334') === 0) {
+        $uRes = $cmd(base64_encode($user));
+        if (strpos($uRes, '334') === 0) {
+            $pRes = $cmd(base64_encode($pass));
+            if (strpos($pRes, '235') === 0) {
+                $authed = true;
+            } else {
+                $lastAuthErr = $pRes;
+            }
+        } else {
+            $lastAuthErr = $uRes;
+        }
+    }
+    if (!$authed) {
+        $plainToken = base64_encode("\0" . $user . "\0" . $pass);
+        $plainRes = $cmd("AUTH PLAIN $plainToken");
+        if (strpos($plainRes, '235') === 0) {
+            $authed = true;
+        } else {
+            fclose($fp);
+            return [false, "SMTP Auth failed for $user: " . trim($lastAuthErr ?: $plainRes)];
+        }
+    }
+
+    // Align MAIL FROM with authenticated mailbox if domain differs to satisfy Hostinger SPF/ownership checks
+    $envelopeFrom = $fromEmail;
+    if (strpos($user, '@') !== false && (empty($fromEmail) || strtolower(substr(strrchr($fromEmail, '@'), 1)) !== strtolower(substr(strrchr($user, '@'), 1)))) {
+        $envelopeFrom = $user;
+    }
+
+    $mailRes = $cmd("MAIL FROM:<$envelopeFrom>");
+    if (strpos($mailRes, '250') !== 0) {
+        fclose($fp);
+        return [false, "SMTP MAIL FROM <$envelopeFrom> rejected: " . trim($mailRes)];
+    }
+
     $rcptRes = $cmd("RCPT TO:<$to>");
     if (strpos($rcptRes, '250') !== 0 && strpos($rcptRes, '251') !== 0) {
         fclose($fp);
-        return [false, "SMTP RCPT failed: " . trim($rcptRes)];
+        return [false, "SMTP RCPT TO <$to> rejected: " . trim($rcptRes)];
     }
-    $cmd("DATA");
+
+    $dataInit = $cmd("DATA");
+    if (strpos($dataInit, '354') !== 0) {
+        fclose($fp);
+        return [false, "SMTP DATA rejected: " . trim($dataInit)];
+    }
+
     $encodedSub = '=?UTF-8?B?' . base64_encode($subject) . '?=';
-    $headers = "From: $fromName <$fromEmail>\r\n" .
+    $msgId = '<' . bin2hex(random_bytes(8)) . '@' . $ehloHost . '>';
+    $headers = "From: $fromName <$envelopeFrom>\r\n" .
                "Reply-To: $fromEmail\r\n" .
                "To: <$to>\r\n" .
                "Subject: $encodedSub\r\n" .
+               "Message-ID: $msgId\r\n" .
                "MIME-Version: 1.0\r\n" .
                "Content-Type: text/html; charset=UTF-8\r\n" .
+               "Content-Transfer-Encoding: 8bit\r\n" .
                "Date: " . date('r') . "\r\n";
-    $bodySafe = str_replace("\r\n.", "\r\n..", $htmlBody);
+
+    $bodySafe = preg_replace("/\r?\n/", "\r\n", $htmlBody);
+    $bodySafe = preg_replace("/^\./m", "..", $bodySafe);
     fwrite($fp, $headers . "\r\n" . $bodySafe . "\r\n.\r\n");
     $dataRes = $read();
     $cmd("QUIT");
     fclose($fp);
-    return [strpos($dataRes, '250') === 0, strpos($dataRes, '250') === 0 ? '' : trim($dataRes)];
+
+    if (strpos($dataRes, '250') === 0) {
+        return [true, ''];
+    }
+    return [false, "SMTP message send failed: " . trim($dataRes ?: 'Unknown SMTP response')];
 }
 
-function sendWeddingEmailHtml($to, $subject, $htmlBody, $pdo = null) {
+function sendWeddingEmailHtml($to, $subject, $htmlBody, $pdo = null, $overrideCfg = []) {
     $cfg = [];
     if ($pdo) {
         try {
@@ -319,21 +401,53 @@ function sendWeddingEmailHtml($to, $subject, $htmlBody, $pdo = null) {
             while ($r = $s->fetch()) $cfg[$r['config_key']] = trim($r['config_value']);
         } catch (Exception $e) {}
     }
-    $fromEmail = !empty($cfg['SMTP_FROM_EMAIL']) ? $cfg['SMTP_FROM_EMAIL'] : (!empty($cfg['SMTP_USER']) ? $cfg['SMTP_USER'] : 'rsvp@chandrikawedsxudong.com');
-    $fromName = 'Chandrika & Xudong Wedding';
-
-    if (!empty($cfg['SMTP_HOST']) && !empty($cfg['SMTP_USER']) && !empty($cfg['SMTP_PASS'])) {
-        list($ok, $err) = sendSmtpEmailNative($cfg['SMTP_HOST'], $cfg['SMTP_PORT'] ?: 465, $cfg['SMTP_USER'], $cfg['SMTP_PASS'], $fromEmail, $fromName, $to, $subject, $htmlBody);
-        if ($ok) return [true, 'smtp', ''];
+    if (is_array($overrideCfg)) {
+        foreach ($overrideCfg as $k => $v) {
+            if (trim((string)$v) !== '') $cfg[$k] = trim((string)$v);
+        }
     }
 
-    $headers = "From: $fromName <$fromEmail>\r\n";
-    $headers .= "Reply-To: $fromEmail\r\n";
-    $headers .= "MIME-Version: 1.0\r\n";
-    $headers .= "Content-Type: text/html; charset=UTF-8\r\n";
-    $headers .= "X-Mailer: PHP/" . phpversion();
-    $ok = @mail($to, $subject, $htmlBody, $headers);
-    return [$ok, 'php_mail', $ok ? '' : 'Hostinger mail() returned false'];
+    $smtpUser = $cfg['SMTP_USER'] ?? '';
+    $smtpPass = $cfg['SMTP_PASS'] ?? '';
+    $smtpHost = $cfg['SMTP_HOST'] ?? '';
+    if (empty($smtpHost) && !empty($smtpUser) && !empty($smtpPass)) {
+        $smtpHost = (stripos($smtpUser, '@gmail.com') !== false) ? 'smtp.gmail.com' : 'smtp.hostinger.com';
+    }
+    $smtpPort = !empty($cfg['SMTP_PORT']) ? intval($cfg['SMTP_PORT']) : 465;
+
+    $fromEmail = !empty($cfg['SMTP_FROM_EMAIL']) ? $cfg['SMTP_FROM_EMAIL'] : (!empty($smtpUser) ? $smtpUser : 'rsvp@chandrikawedsxudong.com');
+    $fromName = 'Chandrika & Xudong Wedding';
+
+    if (!empty($smtpHost) && !empty($smtpUser) && !empty($smtpPass)) {
+        list($ok, $err) = sendSmtpEmailNative($smtpHost, $smtpPort, $smtpUser, $smtpPass, $fromEmail, $fromName, $to, $subject, $htmlBody);
+        if ($ok) {
+            return [true, 'smtp', ''];
+        }
+        return [false, 'smtp_failed', $err];
+    }
+
+    // Fallback: PHP mail() with proper envelope sender (-f) for Hostinger Exim
+    $encodedSub = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    $headers = "From: $fromName <$fromEmail>\r\n" .
+               "Reply-To: $fromEmail\r\n" .
+               "Return-Path: <$fromEmail>\r\n" .
+               "X-Sender: <$fromEmail>\r\n" .
+               "MIME-Version: 1.0\r\n" .
+               "Content-Type: text/html; charset=UTF-8\r\n" .
+               "X-Mailer: PHP/" . phpversion();
+    $bodyNorm = preg_replace("/\r?\n/", "\r\n", $htmlBody);
+
+    $ok = @mail($to, $encodedSub, $bodyNorm, $headers, "-f" . $fromEmail);
+    if (!$ok) {
+        $ok = @mail($to, $encodedSub, $bodyNorm, $headers);
+    }
+    if ($ok) {
+        return [true, 'php_mail', ''];
+    }
+    $lastErr = error_get_last();
+    $detail = (!empty($lastErr['message']) ? $lastErr['message'] . ' — ' : '') .
+              "Hostinger mail() blocked or failed. Enter your SMTP password for $fromEmail under Wedding Details -> Email Notification Settings.";
+    return [false, 'php_mail_failed', $detail];
 }
 
 function sendWeddingNotificationEmail($subject, $bodyText, $pdo = null, $toOverride = null) {
@@ -439,12 +553,13 @@ $method = $_SERVER['REQUEST_METHOD'];
 // -------------------------------------------------------------
 
 // --- AUTH: Login ---
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 if ($route === 'auth/login' && $method === 'POST') {
     header('Content-Type: application/json');
     $body = getJsonInput();
     $cred = $body['credential'] ?? ($body['password'] ?? '');
     if ($cred === 'RawatDollar1234#') {
-        setcookie('wedding_admin_auth', 'true', time() + 86400 * 7, '/', '', true, true);
+        setcookie('wedding_admin_auth', 'true', time() + 86400 * 7, '/', '', $isHttps, true);
         echo json_encode(['success' => true]);
     } else {
         http_response_code(401);
@@ -456,7 +571,7 @@ if ($route === 'auth/login' && $method === 'POST') {
 // --- AUTH: Logout ---
 if ($route === 'auth/logout' && $method === 'POST') {
     header('Content-Type: application/json');
-    setcookie('wedding_admin_auth', '', time() - 3600, '/', '', true, true);
+    setcookie('wedding_admin_auth', '', time() - 3600, '/', '', $isHttps, true);
     echo json_encode(['success' => true]);
     exit;
 }
@@ -477,6 +592,9 @@ if ($route === 'config' || $route === 'config/full') {
         while ($row = $stmt->fetch()) {
             $results[$row['config_key']] = $row['config_value'];
         }
+        if (!isAdmin() && $route !== 'config/full') {
+            unset($results['SMTP_PASS'], $results['AI_API_KEY']);
+        }
         echo json_encode($results);
         exit;
     } elseif ($method === 'POST') {
@@ -493,6 +611,35 @@ if ($route === 'config' || $route === 'config/full') {
         echo json_encode(['success' => true]);
         exit;
     }
+}
+
+// --- TEST EMAIL DELIVERY DIAGNOSTIC (POST /api/test-email) ---
+if ($route === 'test-email' && $method === 'POST') {
+    header('Content-Type: application/json');
+    if (!isAdmin()) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'error' => 'Unauthorized']);
+        exit;
+    }
+    $body = getJsonInput();
+    $to = trim($body['to'] ?? '');
+    if (empty($to) || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Please enter a valid recipient email address for the test.']);
+        exit;
+    }
+    $override = [
+        'SMTP_HOST' => $body['SMTP_HOST'] ?? '',
+        'SMTP_PORT' => $body['SMTP_PORT'] ?? '',
+        'SMTP_USER' => $body['SMTP_USER'] ?? '',
+        'SMTP_PASS' => $body['SMTP_PASS'] ?? '',
+        'SMTP_FROM_EMAIL' => $body['SMTP_FROM_EMAIL'] ?? '',
+    ];
+    $siteBaseUrl = ($isHttps ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'chandrikawedsxudong.com');
+    $html = buildGuestInvitationEmailHtml('Test Guest', ['MEHENDI', 'HALDI', 'WEDDING'], $siteBaseUrl, true);
+    list($ok, $methodUsed, $err) = sendWeddingEmailHtml($to, 'Test Email: Chandrika & Xudong Wedding Portal', $html, $pdo, $override);
+    echo json_encode(['success' => $ok, 'method' => $methodUsed, 'error' => $err, 'to' => $to]);
+    exit;
 }
 
 // --- AI CHATBOT (Google Gemini 1.5 Flash / OpenAI GPT-4o-mini) ---
@@ -1292,6 +1439,8 @@ if ($route === 'guests/bulk-email' && $method === 'POST') {
     $rows = $pdo->query("SELECT * FROM guest_invitations WHERE email IS NOT NULL AND email != ''")->fetchAll();
     $siteBaseUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'chandrikawedsxudong.com');
     $sentCount = 0;
+    $failedCount = 0;
+    $errors = [];
     foreach ($rows as $g) {
         if (!empty($guestIds) && !in_array(intval($g['id']), $guestIds)) continue;
         if (!filter_var($g['email'], FILTER_VALIDATE_EMAIL)) continue;
@@ -1299,10 +1448,20 @@ if ($route === 'guests/bulk-email' && $method === 'POST') {
         if (!is_array($events) || empty($events)) $events = ['MEHENDI', 'HALDI', 'WEDDING'];
         $passUrl = rtrim($siteBaseUrl, '/') . '/rsvp/' . $g['token'];
         $html = buildGuestInvitationEmailHtml($g['name'], $events, $passUrl, false);
-        list($ok) = sendWeddingEmailHtml($g['email'], "Wedding Invitation: Chandrika & Xudong", $html, $pdo);
-        if ($ok) $sentCount++;
+        list($ok, $methodUsed, $err) = sendWeddingEmailHtml($g['email'], "Wedding Invitation: Chandrika & Xudong", $html, $pdo);
+        if ($ok) {
+            $sentCount++;
+        } else {
+            $failedCount++;
+            if ($err && count($errors) < 3) $errors[] = $err;
+        }
     }
-    echo json_encode(['success' => true, 'sentCount' => $sentCount]);
+    echo json_encode([
+        'success' => $sentCount > 0 || $failedCount === 0,
+        'sentCount' => $sentCount,
+        'failedCount' => $failedCount,
+        'error' => $errors[0] ?? ''
+    ]);
     exit;
 }
 

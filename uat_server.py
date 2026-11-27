@@ -426,14 +426,29 @@ class UATRequestHandler(BaseHTTPRequestHandler):
                 "approved_events": approved_events,
                 "token": token,
                 "emailSent": decision == "APPROVED" and bool(target.get("email")),
+                "emailMethod": "uat_mock",
+                "emailError": "",
                 "emailRecipient": target.get("email", "")
             }).encode("utf-8"))
+            return
+
+        if path == "/api/test-email":
+            to_email = (body.get("to") or "").strip()
+            if not to_email or "@" not in to_email:
+                self.send_response(400)
+                self.end_headers_with_cors("application/json; charset=utf-8")
+                self.wfile.write(json.dumps({"success": False, "error": "Invalid recipient email"}).encode("utf-8"))
+                return
+            print(f"[UAT TEST EMAIL -> {to_email}] Simulated SMTP/HTML delivery OK", flush=True)
+            self.send_response(200)
+            self.end_headers_with_cors("application/json; charset=utf-8")
+            self.wfile.write(json.dumps({"success": True, "method": "uat_mock", "error": "", "to": to_email}).encode("utf-8"))
             return
 
         if re.match(r"^/api/guests/\d+/send-email$", path) or path == "/api/guests/bulk-email":
             self.send_response(200)
             self.end_headers_with_cors("application/json; charset=utf-8")
-            self.wfile.write(json.dumps({"success": True, "sentCount": len([g for g in MOCK_GUESTS if g.get("email")])}).encode("utf-8"))
+            self.wfile.write(json.dumps({"success": True, "sentCount": len([g for g in MOCK_GUESTS if g.get("email")]), "failedCount": 0, "error": ""}).encode("utf-8"))
             return
 
         if path == "/api/admin":

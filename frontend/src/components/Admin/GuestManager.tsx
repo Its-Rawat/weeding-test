@@ -163,10 +163,11 @@ export const GuestManager: React.FC = () => {
         body: JSON.stringify({ guestIds: emailable.map((g) => g.id) }),
       });
       const data = await res.json().catch(() => ({}));
-      if (res.ok && data.success) {
-        showToast(`Sent ${data.sentCount ?? emailable.length} email invitations!`, "success");
+      if (res.ok && data.success && !(data.failedCount > 0 && (data.sentCount ?? 0) === 0)) {
+        const suffix = data.failedCount > 0 ? ` (${data.failedCount} failed: ${data.error || "Check SMTP"})` : "";
+        showToast(`Sent ${data.sentCount ?? emailable.length} email invitation(s)!${suffix}`, data.failedCount > 0 ? "error" : "success");
       } else {
-        showToast(data.error || "Bulk email failed", "error");
+        showToast(data.error || "Bulk email failed — check SMTP settings in Wedding Details.", "error");
       }
     } catch {
       showToast("Network error sending bulk emails", "error");
