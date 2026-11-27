@@ -4,10 +4,15 @@ import type { AppConfig } from "../types";
 import { Skiper16CardStack, type StackPhoto } from "./ui/skiper-ui/skiper16";
 
 export const PhotoMusicSection: React.FC<{ config?: AppConfig }> = ({ config }) => {
-  // Clean photo gallery — zero Chapter prefixes and zero bottom caption overlays
+  // Clean photo gallery — ignores any legacy Unsplash seed URLs so couple photos always show
   const photos: StackPhoto[] = React.useMemo(() => {
-    if (config?.galleryImages && Array.isArray(config.galleryImages) && config.galleryImages.length > 0) {
-      return config.galleryImages.map((src, idx) => ({
+    const customImages = Array.isArray(config?.galleryImages)
+      ? config.galleryImages.filter(
+          (src) => typeof src === "string" && src.trim() !== "" && !src.toLowerCase().includes("unsplash.com")
+        )
+      : [];
+    if (customImages.length > 0) {
+      return customImages.map((src, idx) => ({
         id: `photo-${idx}`,
         title: "",
         tag: "",

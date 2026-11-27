@@ -109,19 +109,12 @@ const RSVPForm: React.FC<{ config?: AppConfig }> = () => {
       }
       setIsExpanded(true);
     };
-    const handleHashChange = () => {
-      if (window.location.hash === "#rsvp") {
-        setIsExpanded(true);
-      }
-    };
 
     window.addEventListener("popstate", handleLocationChange);
     window.addEventListener("wedding:open-rsvp", handleOpenRsvp as EventListener);
-    window.addEventListener("hashchange", handleHashChange);
     return () => {
       window.removeEventListener("popstate", handleLocationChange);
       window.removeEventListener("wedding:open-rsvp", handleOpenRsvp as EventListener);
-      window.removeEventListener("hashchange", handleHashChange);
     };
   }, []);
 
@@ -289,9 +282,9 @@ const RSVPForm: React.FC<{ config?: AppConfig }> = () => {
                     setMode("request");
                     setIsExpanded(true);
                   }}
-                  className="flex-1 sm:flex-none px-5 py-2.5 rounded-full bg-gradient-to-r from-[#8C1D24] to-[#750D14] hover:opacity-95 text-white text-xs font-bold uppercase tracking-wider shadow-sm transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
+                  className="whitespace-nowrap px-5 py-2.5 rounded-full bg-gradient-to-r from-[#8C1D24] to-[#750D14] hover:opacity-95 text-white text-xs font-bold uppercase tracking-wider shadow-sm transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
                 >
-                  <Send className="w-3.5 h-3.5" />
+                  <Send className="w-3.5 h-3.5 shrink-0" />
                   <span>Confirm RSVP</span>
                 </button>
                 <button
@@ -300,9 +293,9 @@ const RSVPForm: React.FC<{ config?: AppConfig }> = () => {
                     setMode("signin");
                     setIsExpanded(true);
                   }}
-                  className="flex-1 sm:flex-none px-4 py-2.5 rounded-full border border-[#D4AF37]/60 bg-[#FAF5EB]/80 dark:bg-black/30 hover:bg-white text-[#5A4D43] dark:text-stone-200 text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
+                  className="whitespace-nowrap px-4 py-2.5 rounded-full border border-[#D4AF37]/60 bg-[#FAF5EB]/80 dark:bg-black/30 hover:bg-white text-[#5A4D43] dark:text-stone-200 text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
                 >
-                  <KeyRound className="w-3.5 h-3.5 text-[#8C1D24] dark:text-[#FBBF24]" />
+                  <KeyRound className="w-3.5 h-3.5 text-[#8C1D24] dark:text-[#FBBF24] shrink-0" />
                   <span>Check Status</span>
                 </button>
               </div>
