@@ -75,7 +75,7 @@ export const WeddingAIChatbot: React.FC<WeddingAIChatbotProps> = ({ guestName })
     {
       id: "welcome-2",
       sender: "bot",
-      text: "How can I help you today? You can ask me about venue directions, timings, the Haldi dress code, or any last-minute questions!",
+      text: "How can I help you today? You can ask me about venue directions, timings, dress codes, or any last-minute questions!",
       action: { type: "quick_replies" },
       timestamp: "Just now",
     },
@@ -150,11 +150,10 @@ export const WeddingAIChatbot: React.FC<WeddingAIChatbotProps> = ({ guestName })
       q.includes("outfit") ||
       q.includes("clothes") ||
       q.includes("color") ||
-      q.includes("code") ||
-      q.includes("kurta")
+      q.includes("code")
     ) {
       return {
-        reply: `🌼 **Dress Code:**\n\n• **Haldi Ceremony:** Yellow kurtas for men.\n• **Mehendi & Wedding:** No dress code — please wear whatever festive or comfortable attire you love!`,
+        reply: `👗 **Suggested Dress Codes:**\n\n🌿 **Mehendi:** Vibrant Mehndi Greens, Mint & Pastel Florals.\n🌼 **Haldi:** Sunny Yellows, Ochre & Marigold Orange.\n👑 **Wedding:** Traditional Banarasi Silks & Regal Sherwanis / Formal Indian Festive.`,
       };
     }
 

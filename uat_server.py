@@ -354,22 +354,14 @@ class UATRequestHandler(BaseHTTPRequestHandler):
 
         if path in ("/api/chat", "/api/ai/chat"):
             user_msg = body.get("message", "")
-            low_msg = user_msg.lower()
             self.send_response(200)
             self.end_headers_with_cors("application/json; charset=utf-8")
-            if any(k in low_msg for k in ("dress", "attire", "wear", "kurta", "outfit", "clothes")):
-                reply = (
-                    "🌼 Dress Code:\n"
-                    "• Haldi Ceremony: Yellow kurtas for men.\n"
-                    "• Mehendi & Wedding: No dress code — wear whatever festive or comfortable attire you love!"
-                )
-            else:
-                reply = (
-                    f"[UAT AI Concierge] Hello! You asked: \"{user_msg}\". "
-                    f"Chandrika & Xudong's wedding celebrations are on 14 & 15 February 2027 at The Club International, Gurugram. "
-                    f"Mehendi is on Feb 14 at {MOCK_CONFIG['TIME_MEHENDI']}, Haldi on Feb 15 at {MOCK_CONFIG['TIME_HALDI']}, "
-                    f"and Wedding Ceremony on Feb 15 from {MOCK_CONFIG['TIME_WEDDING']}!"
-                )
+            reply = (
+                f"[UAT AI Concierge] Hello! You asked: \"{user_msg}\". "
+                f"Chandrika & Xudong's wedding celebrations are on 14 & 15 February 2027 at The Club International, Gurugram. "
+                f"Mehendi is on Feb 14 at {MOCK_CONFIG['TIME_MEHENDI']}, Haldi on Feb 15 at {MOCK_CONFIG['TIME_HALDI']}, "
+                f"and Wedding Ceremony on Feb 15 from {MOCK_CONFIG['TIME_WEDDING']}!"
+            )
             self.wfile.write(json.dumps({"success": True, "reply": reply}).encode("utf-8"))
             return
 
