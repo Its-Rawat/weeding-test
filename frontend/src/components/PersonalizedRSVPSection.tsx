@@ -32,10 +32,18 @@ export const PersonalizedRSVPSection: React.FC<PersonalizedRSVPProps> = ({ token
   const [message, setMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [envelopeOpen, setEnvelopeOpen] = useState(false);
   const [responseDetails, setResponseDetails] = useState<{
     status: string;
     count: number;
   } | null>(null);
+
+  useEffect(() => {
+    if (!invitation) return;
+    setEnvelopeOpen(false);
+    const t = setTimeout(() => setEnvelopeOpen(true), 240);
+    return () => clearTimeout(t);
+  }, [invitation?.name]);
 
   useEffect(() => {
     let isMounted = true;
@@ -204,7 +212,65 @@ export const PersonalizedRSVPSection: React.FC<PersonalizedRSVPProps> = ({ token
   const attendingCount = selectedMembers.size;
 
   return (
-    <div className="w-full max-w-2xl mx-auto my-6 px-4">
+    <div className="w-full max-w-2xl mx-auto my-6 px-4 space-y-6">
+      {/* AUTO-OPENING PERSONALIZED ROYAL ENVELOPE CARD ANIMATION */}
+      <div className="relative mx-auto max-w-xl rounded-3xl border border-[#D4AF37]/60 bg-[#FAF5EB] p-4 sm:p-6 shadow-[0_14px_40px_rgba(140,107,28,0.14)] overflow-hidden">
+        <div className="flex items-center justify-between mb-3">
+          <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#8C1D24]">
+            Personal Invitation Card
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setEnvelopeOpen(false);
+              setTimeout(() => setEnvelopeOpen(true), 120);
+            }}
+            className="text-[10px] font-bold uppercase tracking-wider text-[#8C6B1C] hover:text-[#8C1D24] cursor-pointer"
+          >
+            Replay Opening ✨
+          </button>
+        </div>
+
+        <div className="relative pt-14 pb-2 flex flex-col items-center justify-end min-h-[250px] sm:min-h-[270px]">
+          {/* Rising Personalized Invitation Card inside Envelope */}
+          <div
+            className={`relative z-10 w-[90%] rounded-2xl border-2 border-[#D4AF37] bg-[#FFFDF9] px-5 py-5 sm:px-7 sm:py-6 text-center shadow-lg transition-all duration-1000 ease-out ${
+              envelopeOpen
+                ? "translate-y-0 opacity-100 scale-100"
+                : "translate-y-16 opacity-0 scale-95 pointer-events-none"
+            }`}
+          >
+            <div className="border border-[#D4AF37]/30 rounded-xl p-3 sm:p-4 space-y-1.5 bg-[#FFFDF9]">
+              <p className="text-[9px] font-bold uppercase tracking-[0.3em] text-[#8C6B1C]">
+                Cordially Inviting
+              </p>
+              <h3 className="font-serif italic text-2xl sm:text-3xl font-bold text-[#8C1D24]">
+                Dear {invitation.name}
+              </h3>
+              <p className="font-serif italic text-xs sm:text-sm text-[#231C18]">
+                Join us in celebrating Chandrika &amp; Xudong
+              </p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#5C3E0B] pt-1">
+                14 &amp; 15 February 2027 &bull; Gurugram
+              </p>
+            </div>
+          </div>
+
+          {/* Crimson Wax-Sealed Pocket Flap Accent below Card */}
+          <div
+            className={`relative z-20 -mt-3 w-[94%] rounded-b-2xl rounded-t-md bg-gradient-to-b from-[#8C1D24] to-[#6B1218] border border-[#D4AF37]/80 py-2.5 px-4 text-center shadow-md transition-all duration-700 ${
+              envelopeOpen ? "opacity-100" : "opacity-95"
+            }`}
+          >
+            <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.25em] text-[#FFE8A3]">
+              <span>✦</span>
+              <span>C &amp; X Royal Seal</span>
+              <span>✦</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Editorial Arched Royal RSVP Container */}
       <div className="relative bg-[#FFFDF9] rounded-3xl border-2 border-[#D4AF37]/70 shadow-[0_15px_45px_-10px_rgba(140,107,28,0.15)] p-6 sm:p-10 text-center overflow-hidden transition-all duration-300">
         

@@ -214,6 +214,23 @@ try {
         $pdo->prepare("INSERT INTO config (config_key, config_value) VALUES ('ADMIN_NOTIFY_EMAIL', ?) ON DUPLICATE KEY UPDATE config_value = VALUES(config_value)")->execute([$notifyEmails]);
         $pdo->prepare("INSERT INTO config (config_key, config_value) VALUES ('MIGRATION_NOTIFY_EMAILS_V4', 'done') ON DUPLICATE KEY UPDATE config_value = 'done'")->execute();
     }
+    $migV5 = $pdo->prepare("SELECT config_value FROM config WHERE config_key = 'MIGRATION_DRESSCODE_V5'");
+    $migV5->execute();
+    if (!$migV5->fetchColumn()) {
+        $cStmt = $pdo->prepare("SELECT config_value FROM config WHERE config_key = 'CELEBRATIONS'");
+        $cStmt->execute();
+        $cArr = json_decode((string)$cStmt->fetchColumn(), true);
+        if (is_array($cArr)) {
+            foreach ($cArr as &$cItem) {
+                $upperKey = strtoupper((string)($cItem['key'] ?? ($cItem['title'] ?? '')));
+                $cItem['dressCode'] = (strpos($upperKey, 'HALD') !== false) ? 'Yellow Kurtas for Men' : '';
+            }
+            unset($cItem);
+            $pdo->prepare("UPDATE config SET config_value = ? WHERE config_key = 'CELEBRATIONS'")
+                ->execute([json_encode($cArr, JSON_UNESCAPED_UNICODE)]);
+        }
+        $pdo->prepare("INSERT INTO config (config_key, config_value) VALUES ('MIGRATION_DRESSCODE_V5', 'done') ON DUPLICATE KEY UPDATE config_value = 'done'")->execute();
+    }
 } catch (Exception $e) {
     // Migration check passed
 }
@@ -222,7 +239,7 @@ try {
 $chkStmt = $pdo->query("SELECT COUNT(*) FROM config");
 if ($chkStmt->fetchColumn() == 0) {
     $seedJson = <<<'SEEDJSON'
-{"ADMIN_NOTIFY_EMAIL": "adi2002rawat@gmail.com, rawatchandrika05@gmail.com", "BRIDE_NICKNAME": "Chandrika", "BRIDE_FULLNAME": "Chandrika", "BRIDE_PARENTS": "Beloved daughter of Mr. & Mrs. Sharma", "BRIDE_INSTAGRAM": "chandrika_c", "BRIDE_IMAGE": "/couple/formal_portrait.jpg", "GROOM_NICKNAME": "Xudong", "GROOM_FULLNAME": "Xudong", "GROOM_PARENTS": "Beloved son of Mr. & Mrs. Wang", "GROOM_INSTAGRAM": "xudong_w", "GROOM_IMAGE": "/couple/formal_portrait.jpg", "VENUE_NAME": "The Club International", "VENUE_ADDRESS": "The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)", "VENUE_LAT": "28.5134", "VENUE_LNG": "77.0275", "AKAD_TITLE": "Wedding Ceremony", "AKAD_DAY": "Monday", "AKAD_DATE": "15 February 2027", "AKAD_START": "19:00", "AKAD_END": "22:00", "AKAD_ISO_START": "2027-02-15T19:00:00+05:30", "AKAD_ISO_END": "2027-02-15T22:00:00+05:30", "HERO_IMAGE": "/couple/formal_portrait.jpg", "HERO_CITY": "The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)", "MUSIC_URL": "https://www.bensound.com/bensound-music/bensound-forever.mp3", "RSVP_MAX_GUESTS": "10", "BANK_ACCOUNTS": "[{\"bank\":\"DBS / POSB\",\"number\":\"123-45678-9\",\"name\":\"Chandrika & Xudong\"},{\"bank\":\"Bank Transfer / Zelle\",\"number\":\"chandrika.xudong.wedding@gmail.com\",\"name\":\"Chandrika & Xudong\"}]", "LOVE_STORY": "[{\"date\":\"2021\",\"title\":\"The Serendipitous Meeting\",\"desc\":\"Our paths crossed on a breezy autumn afternoon, sparking an effortless connection filled with laughter, shared values, and endless conversations.\"},{\"date\":\"2023\",\"title\":\"Growing Together\",\"desc\":\"Through journeys near and far, we discovered that true happiness lies in understanding, gentle support, and quiet joy together.\"},{\"date\":\"2025\",\"title\":\"A Lifetime Promise\",\"desc\":\"Under starlight, we promised to walk hand in hand through every season of life, choosing each other with all our hearts.\"} ]", "GALLERY_IMAGES": "[]", "TEXT_SALAM_OPENING": "Together with our families, we warmly invite you", "TEXT_QUOTE_AR_RUM": "\"Two souls with but a single thought, two hearts that beat as one. In love, kindness, and devotion, we begin our new journey together.\"", "TEXT_QUOTE_SOURCE": "A Celebration of Love & Unity", "TEXT_INVITATION": "With immense joy and grateful hearts, we invite you to share in our happiness as we unite in marriage.", "TEXT_CLOSING": "Your blessings, presence, and prayers mean everything to us as we begin this beautiful chapter of our lives.", "TEXT_SALAM_CLOSING": "With warm regards and heartfelt gratitude,", "TEXT_SIGNATURE": "Happily Ever After,", "TEXT_FAMILY": "The Families of Chandrika & Xudong", "TEXT_GIFT_TITLE": "Wedding Blessings", "TEXT_GIFT_DESC": "Your presence and warm wishes are the greatest gift we could ever ask for. For friends and family who have kindly inquired about gifts, contributions toward our new journey together are gratefully appreciated.", "CELEBRATIONS": "[{\"id\":1,\"key\":\"MEHENDI\",\"title\":\"Mehendi Ceremony\",\"subtitle\":\"Adorning hands with henna, music & sweet celebration\",\"dayDate\":\"Sunday, 14 February 2027\",\"time\":\"04:00 PM onwards\",\"venueName\":\"Royal Courtyard, The Club International\",\"venueAddress\":\"The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)\",\"dressCode\":\"Vibrant Mehndi Greens & Pastel Florals\",\"desc\":\"Welcoming our beloved guests as Chandrika adorns bridal henna, accompanied by live folk rhythms, traditional bangles artisan, and gourmet chaat stations.\",\"illustration\":\"🌿\",\"startIso\":\"2027-02-14T16:00:00+05:30\",\"endIso\":\"2027-02-14T20:00:00+05:30\"},{\"id\":2,\"key\":\"HALDI\",\"title\":\"Haldi Ceremony\",\"subtitle\":\"A splash of sunshine, laughter & turmeric blessings\",\"dayDate\":\"Monday, 15 February 2027\",\"time\":\"10:00 AM onwards\",\"venueName\":\"Poolside Pavilion, The Club International\",\"venueAddress\":\"The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)\",\"dressCode\":\"Sunny Yellows, Ochre & Marigold Orange\",\"desc\":\"An auspicious ceremony of turmeric paste blessings for Chandrika & Xudong, accompanied by celebratory dhol beats and a shower of fresh marigold and rose petals.\",\"illustration\":\"🌼\",\"startIso\":\"2027-02-15T10:00:00+05:30\",\"endIso\":\"2027-02-15T13:00:00+05:30\"},{\"id\":3,\"key\":\"WEDDING\",\"title\":\"Wedding Ceremony\",\"subtitle\":\"The auspicious vows of love under the grand mandap\",\"dayDate\":\"Monday, 15 February 2027\",\"time\":\"Baraat: 07:00 PM ÔÇó Ceremony: 08:30 PM\",\"venueName\":\"The Grand Mandap, The Club International\",\"venueAddress\":\"The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)\",\"dressCode\":\"Traditional Banarasi Silks & Regal Sherwanis\",\"desc\":\"Xudong arrives with joyful baraat procession, followed by Chandrika's grand bridal entrance and wedding vows under the grand mandap.\",\"illustration\":\"👑\",\"startIso\":\"2027-02-15T19:00:00+05:30\",\"endIso\":\"2027-02-15T22:00:00+05:30\"}]", "STORY_SLIDES": "[{\"image\":\"/couple/snow_winter.jpg\",\"chapter\":\"Chapter 01\",\"title\":\"The Snowy Trails\",\"subtitle\":\"Where our journey began\",\"caption\":\"Wrapped in winter warmth, shared laughter, and quiet pine trees that witnessed the start of our story.\"},{\"image\":\"/couple/tuktuk_candid.jpg\",\"chapter\":\"Chapter 02\",\"title\":\"Joy & Sweet Laughter\",\"subtitle\":\"Finding magic in simple moments\",\"caption\":\"From fun rickshaw rides to late-night chats, every ordinary day turned into an extraordinary memory.\"},{\"image\":\"/couple/travel_fun.jpg\",\"chapter\":\"Chapter 03\",\"title\":\"Adventures Near & Far\",\"subtitle\":\"Exploring the world together\",\"caption\":\"Hand in hand through sunny skies and new horizons, discovering that home is wherever we are together.\"},{\"image\":\"/couple/proposal_story.jpg\",\"chapter\":\"Chapter 04\",\"title\":\"Under Tropical Stars\",\"subtitle\":\"The proposal on the bridge\",\"caption\":\"A knee on the wooden bridge, a box opened under the palms, and a question straight from the heart.\"},{\"image\":\"/couple/ring_reveal.jpg\",\"chapter\":\"Chapter 05\",\"title\":\"She Said YES!\",\"subtitle\":\"A lifetime promise begins\",\"caption\":\"With tears of pure happiness, glowing lanterns, and full hearts ready to spend forever as one.\"},{\"image\":\"/couple/formal_portrait.jpg\",\"chapter\":\"Chapter 06\",\"title\":\"Stepping Into Forever\",\"subtitle\":\"Under the Holy Mandap\",\"caption\":\"Chandrika & Xudong warmly welcome you to celebrate their wedding nuptials on February 14 & 15, 2027 in Gurugram.\"}]", "PLAYLIST_TRACKS": "[{\"id\":\"track-1\",\"title\":\"Kudmayi ÔÇó Royal Symphony\",\"shortLabel\":\"Kudmayi ÔÇó Royal Symphony\",\"artist\":\"Shahid Mallya ÔÇó Traditional Sitar\",\"poster\":\"/couple/formal_portrait.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#D4AF37\",\"tag\":\"Formal Portrait\"},{\"id\":\"track-2\",\"title\":\"Din Shagna Da ÔÇó Bridal Walk\",\"shortLabel\":\"Din Shagna Da ÔÇó Bridal Walk\",\"artist\":\"Jasleen Royal ÔÇó Shenai Melody\",\"poster\":\"/couple/proposal_story.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#8C1D24\",\"tag\":\"The Proposal\"},{\"id\":\"track-3\",\"title\":\"Kesariya ÔÇó Sacred Promise\",\"shortLabel\":\"Kesariya ÔÇó Sacred Promise\",\"artist\":\"Arijit Singh ÔÇó Flute & Acoustic\",\"poster\":\"/couple/ring_reveal.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#B38E38\",\"tag\":\"Ring Reveal\"},{\"id\":\"track-4\",\"title\":\"Mast Magan ÔÇó Wanderlust\",\"shortLabel\":\"Mast Magan ÔÇó Wanderlust\",\"artist\":\"Arijit Singh ÔÇó Rhythmic Tabla\",\"poster\":\"/couple/travel_fun.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#D9822B\",\"tag\":\"Travel Memories\"},{\"id\":\"track-5\",\"title\":\"Tum Se Hi ÔÇó Snowy Pines\",\"shortLabel\":\"Tum Se Hi ÔÇó Snowy Pines\",\"artist\":\"Mohit Chauhan ÔÇó Serene Chords\",\"poster\":\"/couple/snow_winter.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#3B82F6\",\"tag\":\"Winter Trails\"},{\"id\":\"track-6\",\"title\":\"Gallan Goodiyaan ÔÇó Street Joy\",\"shortLabel\":\"Gallan Goodiyaan ÔÇó Street Joy\",\"artist\":\"Shankar Mahadevan ÔÇó Dhol Folk\",\"poster\":\"/couple/tuktuk_candid.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#E11D48\",\"tag\":\"TukTuk Candid\"}]"}
+{"ADMIN_NOTIFY_EMAIL": "adi2002rawat@gmail.com, rawatchandrika05@gmail.com", "BRIDE_NICKNAME": "Chandrika", "BRIDE_FULLNAME": "Chandrika", "BRIDE_PARENTS": "Beloved daughter of Mr. & Mrs. Sharma", "BRIDE_INSTAGRAM": "chandrika_c", "BRIDE_IMAGE": "/couple/formal_portrait.jpg", "GROOM_NICKNAME": "Xudong", "GROOM_FULLNAME": "Xudong", "GROOM_PARENTS": "Beloved son of Mr. & Mrs. Wang", "GROOM_INSTAGRAM": "xudong_w", "GROOM_IMAGE": "/couple/formal_portrait.jpg", "VENUE_NAME": "The Club International", "VENUE_ADDRESS": "The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)", "VENUE_LAT": "28.5134", "VENUE_LNG": "77.0275", "AKAD_TITLE": "Wedding Ceremony", "AKAD_DAY": "Monday", "AKAD_DATE": "15 February 2027", "AKAD_START": "19:00", "AKAD_END": "22:00", "AKAD_ISO_START": "2027-02-15T19:00:00+05:30", "AKAD_ISO_END": "2027-02-15T22:00:00+05:30", "HERO_IMAGE": "/couple/formal_portrait.jpg", "HERO_CITY": "The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)", "MUSIC_URL": "https://www.bensound.com/bensound-music/bensound-forever.mp3", "RSVP_MAX_GUESTS": "10", "BANK_ACCOUNTS": "[{\"bank\":\"DBS / POSB\",\"number\":\"123-45678-9\",\"name\":\"Chandrika & Xudong\"},{\"bank\":\"Bank Transfer / Zelle\",\"number\":\"chandrika.xudong.wedding@gmail.com\",\"name\":\"Chandrika & Xudong\"}]", "LOVE_STORY": "[{\"date\":\"2021\",\"title\":\"The Serendipitous Meeting\",\"desc\":\"Our paths crossed on a breezy autumn afternoon, sparking an effortless connection filled with laughter, shared values, and endless conversations.\"},{\"date\":\"2023\",\"title\":\"Growing Together\",\"desc\":\"Through journeys near and far, we discovered that true happiness lies in understanding, gentle support, and quiet joy together.\"},{\"date\":\"2025\",\"title\":\"A Lifetime Promise\",\"desc\":\"Under starlight, we promised to walk hand in hand through every season of life, choosing each other with all our hearts.\"} ]", "GALLERY_IMAGES": "[]", "TEXT_SALAM_OPENING": "Together with our families, we warmly invite you", "TEXT_QUOTE_AR_RUM": "\"Two souls with but a single thought, two hearts that beat as one. In love, kindness, and devotion, we begin our new journey together.\"", "TEXT_QUOTE_SOURCE": "A Celebration of Love & Unity", "TEXT_INVITATION": "With immense joy and grateful hearts, we invite you to share in our happiness as we unite in marriage.", "TEXT_CLOSING": "Your blessings, presence, and prayers mean everything to us as we begin this beautiful chapter of our lives.", "TEXT_SALAM_CLOSING": "With warm regards and heartfelt gratitude,", "TEXT_SIGNATURE": "Happily Ever After,", "TEXT_FAMILY": "The Families of Chandrika & Xudong", "TEXT_GIFT_TITLE": "Wedding Blessings", "TEXT_GIFT_DESC": "Your presence and warm wishes are the greatest gift we could ever ask for. For friends and family who have kindly inquired about gifts, contributions toward our new journey together are gratefully appreciated.", "CELEBRATIONS": "[{\"id\":1,\"key\":\"MEHENDI\",\"title\":\"Mehendi Ceremony\",\"subtitle\":\"Adorning hands with henna, music & sweet celebration\",\"dayDate\":\"Sunday, 14 February 2027\",\"time\":\"04:00 PM onwards\",\"venueName\":\"Royal Courtyard, The Club International\",\"venueAddress\":\"The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)\",\"dressCode\":\"\",\"desc\":\"Welcoming our beloved guests as Chandrika adorns bridal henna, accompanied by live folk rhythms, traditional bangles artisan, and gourmet chaat stations.\",\"illustration\":\"🌿\",\"startIso\":\"2027-02-14T16:00:00+05:30\",\"endIso\":\"2027-02-14T20:00:00+05:30\"},{\"id\":2,\"key\":\"HALDI\",\"title\":\"Haldi Ceremony\",\"subtitle\":\"A splash of sunshine, laughter & turmeric blessings\",\"dayDate\":\"Monday, 15 February 2027\",\"time\":\"10:00 AM onwards\",\"venueName\":\"Poolside Pavilion, The Club International\",\"venueAddress\":\"The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)\",\"dressCode\":\"Yellow Kurtas for Men\",\"desc\":\"An auspicious ceremony of turmeric paste blessings for Chandrika & Xudong, accompanied by celebratory dhol beats and a shower of fresh marigold and rose petals.\",\"illustration\":\"🌼\",\"startIso\":\"2027-02-15T10:00:00+05:30\",\"endIso\":\"2027-02-15T13:00:00+05:30\"},{\"id\":3,\"key\":\"WEDDING\",\"title\":\"Wedding Ceremony\",\"subtitle\":\"The auspicious vows of love under the grand mandap\",\"dayDate\":\"Monday, 15 February 2027\",\"time\":\"Baraat: 07:00 PM ÔÇó Ceremony: 08:30 PM\",\"venueName\":\"The Grand Mandap, The Club International\",\"venueAddress\":\"The Club, International City, Sector 109, B3 Ln, Babupur Village 122017 Palam Vihar, Gurgaon (Gurgaon)\",\"dressCode\":\"\",\"desc\":\"Xudong arrives with joyful baraat procession, followed by Chandrika's grand bridal entrance and wedding vows under the grand mandap.\",\"illustration\":\"👑\",\"startIso\":\"2027-02-15T19:00:00+05:30\",\"endIso\":\"2027-02-15T22:00:00+05:30\"}]", "STORY_SLIDES": "[{\"image\":\"/couple/snow_winter.jpg\",\"chapter\":\"Chapter 01\",\"title\":\"The Snowy Trails\",\"subtitle\":\"Where our journey began\",\"caption\":\"Wrapped in winter warmth, shared laughter, and quiet pine trees that witnessed the start of our story.\"},{\"image\":\"/couple/tuktuk_candid.jpg\",\"chapter\":\"Chapter 02\",\"title\":\"Joy & Sweet Laughter\",\"subtitle\":\"Finding magic in simple moments\",\"caption\":\"From fun rickshaw rides to late-night chats, every ordinary day turned into an extraordinary memory.\"},{\"image\":\"/couple/travel_fun.jpg\",\"chapter\":\"Chapter 03\",\"title\":\"Adventures Near & Far\",\"subtitle\":\"Exploring the world together\",\"caption\":\"Hand in hand through sunny skies and new horizons, discovering that home is wherever we are together.\"},{\"image\":\"/couple/proposal_story.jpg\",\"chapter\":\"Chapter 04\",\"title\":\"Under Tropical Stars\",\"subtitle\":\"The proposal on the bridge\",\"caption\":\"A knee on the wooden bridge, a box opened under the palms, and a question straight from the heart.\"},{\"image\":\"/couple/ring_reveal.jpg\",\"chapter\":\"Chapter 05\",\"title\":\"She Said YES!\",\"subtitle\":\"A lifetime promise begins\",\"caption\":\"With tears of pure happiness, glowing lanterns, and full hearts ready to spend forever as one.\"},{\"image\":\"/couple/formal_portrait.jpg\",\"chapter\":\"Chapter 06\",\"title\":\"Stepping Into Forever\",\"subtitle\":\"Under the Holy Mandap\",\"caption\":\"Chandrika & Xudong warmly welcome you to celebrate their wedding nuptials on February 14 & 15, 2027 in Gurugram.\"}]", "PLAYLIST_TRACKS": "[{\"id\":\"track-1\",\"title\":\"Kudmayi ÔÇó Royal Symphony\",\"shortLabel\":\"Kudmayi ÔÇó Royal Symphony\",\"artist\":\"Shahid Mallya ÔÇó Traditional Sitar\",\"poster\":\"/couple/formal_portrait.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#D4AF37\",\"tag\":\"Formal Portrait\"},{\"id\":\"track-2\",\"title\":\"Din Shagna Da ÔÇó Bridal Walk\",\"shortLabel\":\"Din Shagna Da ÔÇó Bridal Walk\",\"artist\":\"Jasleen Royal ÔÇó Shenai Melody\",\"poster\":\"/couple/proposal_story.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#8C1D24\",\"tag\":\"The Proposal\"},{\"id\":\"track-3\",\"title\":\"Kesariya ÔÇó Sacred Promise\",\"shortLabel\":\"Kesariya ÔÇó Sacred Promise\",\"artist\":\"Arijit Singh ÔÇó Flute & Acoustic\",\"poster\":\"/couple/ring_reveal.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#B38E38\",\"tag\":\"Ring Reveal\"},{\"id\":\"track-4\",\"title\":\"Mast Magan ÔÇó Wanderlust\",\"shortLabel\":\"Mast Magan ÔÇó Wanderlust\",\"artist\":\"Arijit Singh ÔÇó Rhythmic Tabla\",\"poster\":\"/couple/travel_fun.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#D9822B\",\"tag\":\"Travel Memories\"},{\"id\":\"track-5\",\"title\":\"Tum Se Hi ÔÇó Snowy Pines\",\"shortLabel\":\"Tum Se Hi ÔÇó Snowy Pines\",\"artist\":\"Mohit Chauhan ÔÇó Serene Chords\",\"poster\":\"/couple/snow_winter.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#3B82F6\",\"tag\":\"Winter Trails\"},{\"id\":\"track-6\",\"title\":\"Gallan Goodiyaan ÔÇó Street Joy\",\"shortLabel\":\"Gallan Goodiyaan ÔÇó Street Joy\",\"artist\":\"Shankar Mahadevan ÔÇó Dhol Folk\",\"poster\":\"/couple/tuktuk_candid.jpg\",\"src\":\"https://cdn.21st.dev/assets/mirror/54/54d439247f35b461581bf47ed58a9be65ceca499240875c88fbb079ceea96081.mp3\",\"mainColor\":\"#E11D48\",\"tag\":\"TukTuk Candid\"}]"}
 SEEDJSON;
     $seeds = json_decode($seedJson, true);
     if (is_array($seeds)) {
@@ -488,6 +505,56 @@ function parseEmailList($rawStr) {
     return $valid;
 }
 
+function wrapEmailWithDarkModeShield($innerCardHtml, $siteBaseUrl = 'https://chandrikawedsxudong.com', $isAnimatedInvite = false) {
+    $base = rtrim($siteBaseUrl, '/');
+    $creamTile = htmlspecialchars($base . '/email_bg_cream.png');
+    $animCss = $isAnimatedInvite
+        ? '@keyframes inviteUnfold { 0% { opacity: 0; transform: translateY(18px) scale(0.96); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+           .anim-card-reveal { animation: inviteUnfold 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards; }'
+        : '';
+
+    return '<!DOCTYPE html><html lang="en" xmlns="http://www.w3.org/1999/xhtml"><head>'
+        . '<meta charset="UTF-8">'
+        . '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        . '<meta name="color-scheme" content="light only">'
+        . '<meta name="supported-color-schemes" content="light only">'
+        . '<style>'
+        . ':root { color-scheme: light only !important; supported-color-schemes: light only !important; }'
+        . 'html, body { background-color: #FAF5EB !important; background-image: linear-gradient(#FAF5EB, #FAF5EB) !important; color: #1A120E !important; margin: 0 !important; padding: 0 !important; }'
+        . '.light-cream { background-color: #FAF5EB !important; background-image: linear-gradient(#FAF5EB, #FAF5EB) !important; }'
+        . '.light-ivory { background-color: #FFFDF9 !important; background-image: linear-gradient(#FFFDF9, #FFFDF9) !important; }'
+        . '.crimson-banner { background-color: #8C1D24 !important; background-image: linear-gradient(135deg, #8C1D24, #5E0A10) !important; }'
+        . '.ink-dark { color: #1A120E !important; -webkit-text-fill-color: #1A120E !important; }'
+        . '.ink-crimson { color: #7A141B !important; -webkit-text-fill-color: #7A141B !important; }'
+        . '.ink-gold { color: #5C3E0B !important; -webkit-text-fill-color: #5C3E0B !important; }'
+        . '.white-ink { color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; }'
+        . '.gold-ink { color: #FFE8A3 !important; -webkit-text-fill-color: #FFE8A3 !important; }'
+        . $animCss
+        . '@media (prefers-color-scheme: dark) {'
+        . '  html, body, .light-cream { background-color: #FAF5EB !important; background-image: linear-gradient(#FAF5EB, #FAF5EB) !important; color: #1A120E !important; }'
+        . '  .light-ivory { background-color: #FFFDF9 !important; background-image: linear-gradient(#FFFDF9, #FFFDF9) !important; color: #1A120E !important; }'
+        . '  .crimson-banner { background-color: #8C1D24 !important; background-image: linear-gradient(135deg, #8C1D24, #5E0A10) !important; }'
+        . '  .ink-dark { color: #1A120E !important; -webkit-text-fill-color: #1A120E !important; }'
+        . '  .ink-crimson { color: #7A141B !important; -webkit-text-fill-color: #7A141B !important; }'
+        . '  .ink-gold { color: #5C3E0B !important; -webkit-text-fill-color: #5C3E0B !important; }'
+        . '  .white-ink { color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; }'
+        . '  .gold-ink { color: #FFE8A3 !important; -webkit-text-fill-color: #FFE8A3 !important; }'
+        . '}'
+        . '[data-ogsc] .light-cream { background-color: #FAF5EB !important; }'
+        . '[data-ogsc] .light-ivory { background-color: #FFFDF9 !important; color: #1A120E !important; }'
+        . '[data-ogsc] .ink-dark { color: #1A120E !important; }'
+        . '[data-ogsc] .ink-crimson { color: #7A141B !important; }'
+        . '[data-ogsc] .ink-gold { color: #5C3E0B !important; }'
+        . '[data-ogsc] .white-ink { color: #FFFFFF !important; }'
+        . '[data-ogsc] .gold-ink { color: #FFE8A3 !important; }'
+        . '</style></head>'
+        . '<body class="light-cream" bgcolor="#FAF5EB" style="margin:0;padding:0;background-color:#FAF5EB;background-image:linear-gradient(#FAF5EB,#FAF5EB);color:#1A120E;-webkit-text-size-adjust:100%;">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="light-cream" bgcolor="#FAF5EB" background="' . $creamTile . '" style="width:100%;border-collapse:collapse;background-color:#FAF5EB;background-image:linear-gradient(#FAF5EB,#FAF5EB);">'
+        . '<tr><td align="center" style="padding:20px 12px;">'
+        . $innerCardHtml
+        . '</td></tr></table></body></html>';
+}
+
 function sendWeddingNotificationEmail($subject, $bodyText, $pdo = null, $toOverride = null, $htmlOverride = null) {
     $rawRecipients = $toOverride ?: 'adi2002rawat@gmail.com, rawatchandrika05@gmail.com';
     if ($pdo && !$toOverride) {
@@ -504,16 +571,20 @@ function sendWeddingNotificationEmail($subject, $bodyText, $pdo = null, $toOverr
         $recipients = ['adi2002rawat@gmail.com', 'rawatchandrika05@gmail.com'];
     }
 
+    $siteBaseUrl = ((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'chandrikawedsxudong.com');
+    $ivoryTile = htmlspecialchars(rtrim($siteBaseUrl, '/') . '/email_bg_ivory.png');
+
     if ($htmlOverride !== null) {
         $html = $htmlOverride;
     } else {
-        $html = '<!DOCTYPE html><html><body style="font-family: Arial, sans-serif; background-color: #FAF6EF; padding: 20px;">';
-        $html .= '<div style="max-width: 600px; margin: auto; background: #ffffff; border-radius: 12px; border: 1px solid #D4AF37; padding: 24px;">';
-        $html .= '<h2 style="color: #8C1D24; margin-top: 0;">' . htmlspecialchars($subject) . '</h2>';
-        $html .= '<div style="color: #333333; line-height: 1.6; font-size: 15px;">' . nl2br(htmlspecialchars($bodyText)) . '</div>';
-        $html .= '<hr style="border: none; border-top: 1px solid #EBDDCF; margin: 20px 0;">';
-        $html .= '<p style="color: #8C6B1C; font-size: 12px; margin-bottom: 0;">Chandrika &amp; Xudong Wedding &bull; chandrikawedsxudong.com</p>';
-        $html .= '</div></body></html>';
+        $inner = '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="light-ivory" bgcolor="#FFFDF9" background="' . $ivoryTile . '" style="max-width:600px;width:100%;border-collapse:collapse;background-color:#FFFDF9;background-image:linear-gradient(#FFFDF9,#FFFDF9);border-radius:16px;border:2px solid #D4AF37;">'
+            . '<tr><td style="padding:24px;font-family:Arial,Helvetica,sans-serif;color:#1A120E;">'
+            . '<h2 class="ink-crimson" style="color:#7A141B;margin:0 0 12px 0;font-family:Georgia,serif;">' . htmlspecialchars($subject) . '</h2>'
+            . '<div class="ink-dark" style="color:#1A120E;line-height:1.65;font-size:15px;">' . nl2br(htmlspecialchars($bodyText)) . '</div>'
+            . '<hr style="border:none;border-top:1px solid #E5D4B3;margin:20px 0;">'
+            . '<p class="ink-gold" style="color:#5C3E0B;font-size:12px;font-weight:bold;margin:0;">Chandrika &amp; Xudong Wedding &bull; chandrikawedsxudong.com</p>'
+            . '</td></tr></table>';
+        $html = wrapEmailWithDarkModeShield($inner, $siteBaseUrl, false);
     }
 
     $anyOk = false;
@@ -538,43 +609,58 @@ function buildAdminRsvpAlertEmailHtml($id, $guestName, $email, $phone, $guestCou
     foreach ($reqEvents as $ev) {
         $k = strtoupper(trim($ev));
         $label = $dayMap[$k] ?? $k;
-        $reqList .= '<li style="margin:4px 0;color:#231C18;font-size:14px;">' . htmlspecialchars($label) . '</li>';
+        $reqList .= '<li class="ink-dark" style="margin:4px 0;color:#1A120E;font-size:14px;font-weight:bold;">' . htmlspecialchars($label) . '</li>';
     }
 
     $base = rtrim($siteBaseUrl, '/');
+    $ivoryTile = htmlspecialchars($base . '/email_bg_ivory.png');
+    $creamTile = htmlspecialchars($base . '/email_bg_cream.png');
+    $crimsonTile = htmlspecialchars($base . '/email_bg_crimson.png');
+
     $acceptUrl = $base . '/api/rsvp/' . intval($id) . '/quick-decide?mode=APPROVE&sig=' . urlencode($sig);
     $declineUrl = $base . '/api/rsvp/' . intval($id) . '/quick-decide?mode=DECLINE&sig=' . urlencode($sig);
     $adminUrl = $base . '/admin';
 
-    return '<!DOCTYPE html><html><body style="margin:0;padding:20px;background-color:#FAF5EB;font-family:Georgia,serif;">'
-        . '<div style="max-width:600px;margin:0 auto;background:#FFFDF9;border:2px solid #D4AF37;border-radius:18px;overflow:hidden;">'
-        . '<div style="background:linear-gradient(135deg,#8C1D24,#5E0A10);padding:22px 24px;text-align:center;color:#FFFDF9;">'
-        . '<p style="margin:0 0 4px 0;font-family:Arial,sans-serif;font-size:10px;letter-spacing:2.5px;text-transform:uppercase;color:#FDE68A;">NEW RSVP REQUEST AWAITING CONFIRMATION</p>'
-        . '<h1 style="margin:0;font-size:26px;font-weight:normal;font-style:italic;color:#FFFFFF;">Chandrika &amp; Xudong</h1>'
-        . '</div>'
-        . '<div style="padding:24px;color:#231C18;font-family:Arial,sans-serif;line-height:1.6;">'
-        . '<p style="margin:0 0 14px 0;font-size:15px;">A new guest has submitted an RSVP request and is waiting for your approval:</p>'
-        . '<table style="width:100%;border-collapse:collapse;background:#FAF5EB;border:1px solid #EBDDCF;border-radius:10px;margin-bottom:16px;font-size:14px;">'
-        . '<tr><td style="padding:8px 14px;border-bottom:1px solid #EBDDCF;color:#8C6B1C;font-weight:bold;width:130px;">Guest Name</td><td style="padding:8px 14px;border-bottom:1px solid #EBDDCF;"><strong>' . htmlspecialchars($guestName) . '</strong> (' . intval($guestCount) . ' Guests)</td></tr>'
-        . '<tr><td style="padding:8px 14px;border-bottom:1px solid #EBDDCF;color:#8C6B1C;font-weight:bold;">Email</td><td style="padding:8px 14px;border-bottom:1px solid #EBDDCF;">' . htmlspecialchars($email) . '</td></tr>'
-        . '<tr><td style="padding:8px 14px;border-bottom:1px solid #EBDDCF;color:#8C6B1C;font-weight:bold;">Phone</td><td style="padding:8px 14px;border-bottom:1px solid #EBDDCF;">' . htmlspecialchars($phone ?: 'Not provided') . '</td></tr>'
-        . '<tr><td style="padding:8px 14px;vertical-align:top;color:#8C6B1C;font-weight:bold;">Requested Days</td><td style="padding:8px 14px;"><ul style="margin:0;padding-left:18px;">' . $reqList . '</ul></td></tr>'
-        . ($message ? '<tr><td style="padding:8px 14px;border-top:1px solid #EBDDCF;color:#8C6B1C;font-weight:bold;">Message</td><td style="padding:8px 14px;border-top:1px solid #EBDDCF;font-style:italic;">"' . htmlspecialchars($message) . '"</td></tr>' : '')
+    $inner = '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="light-ivory" bgcolor="#FFFDF9" background="' . $ivoryTile . '" style="max-width:600px;width:100%;border-collapse:collapse;background-color:#FFFDF9;background-image:linear-gradient(#FFFDF9,#FFFDF9);border:2px solid #D4AF37;border-radius:18px;overflow:hidden;">'
+        . '<tr><td align="center" class="crimson-banner" bgcolor="#8C1D24" background="' . $crimsonTile . '" style="background-color:#8C1D24;background-image:linear-gradient(135deg,#8C1D24,#5E0A10);padding:22px 24px;text-align:center;">'
+        . '<p class="gold-ink" style="margin:0 0 4px 0;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:bold;letter-spacing:2.5px;text-transform:uppercase;color:#FFE8A3;">NEW RSVP REQUEST AWAITING CONFIRMATION</p>'
+        . '<h1 class="white-ink" style="margin:0;font-family:Georgia,serif;font-size:26px;font-weight:normal;font-style:italic;color:#FFFFFF;">Chandrika &amp; Xudong</h1>'
+        . '</td></tr>'
+        . '<tr><td class="light-ivory" bgcolor="#FFFDF9" background="' . $ivoryTile . '" style="padding:24px;background-color:#FFFDF9;background-image:linear-gradient(#FFFDF9,#FFFDF9);color:#1A120E;font-family:Arial,Helvetica,sans-serif;line-height:1.6;">'
+        . '<p class="ink-dark" style="margin:0 0 14px 0;font-size:15px;color:#1A120E;">A new guest has submitted an RSVP request and is waiting for your approval:</p>'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="light-cream" bgcolor="#FAF5EB" background="' . $creamTile . '" style="width:100%;border-collapse:collapse;background-color:#FAF5EB;background-image:linear-gradient(#FAF5EB,#FAF5EB);border:1px solid #DFC99B;border-radius:10px;margin-bottom:16px;font-size:14px;">'
+        . '<tr><td class="ink-gold" style="padding:9px 14px;border-bottom:1px solid #EBDDCF;color:#5C3E0B;font-weight:bold;width:130px;">Guest Name</td><td class="ink-dark" style="padding:9px 14px;border-bottom:1px solid #EBDDCF;color:#1A120E;"><strong>' . htmlspecialchars($guestName) . '</strong> (' . intval($guestCount) . ' Guests)</td></tr>'
+        . '<tr><td class="ink-gold" style="padding:9px 14px;border-bottom:1px solid #EBDDCF;color:#5C3E0B;font-weight:bold;">Email</td><td class="ink-dark" style="padding:9px 14px;border-bottom:1px solid #EBDDCF;color:#1A120E;font-weight:bold;">' . htmlspecialchars($email) . '</td></tr>'
+        . '<tr><td class="ink-gold" style="padding:9px 14px;border-bottom:1px solid #EBDDCF;color:#5C3E0B;font-weight:bold;">Phone</td><td class="ink-dark" style="padding:9px 14px;border-bottom:1px solid #EBDDCF;color:#1A120E;">' . htmlspecialchars($phone ?: 'Not provided') . '</td></tr>'
+        . '<tr><td class="ink-gold" style="padding:9px 14px;vertical-align:top;color:#5C3E0B;font-weight:bold;">Requested Days</td><td style="padding:9px 14px;"><ul style="margin:0;padding-left:18px;">' . $reqList . '</ul></td></tr>'
+        . ($message ? '<tr><td class="ink-gold" style="padding:9px 14px;border-top:1px solid #EBDDCF;color:#5C3E0B;font-weight:bold;">Message</td><td class="ink-dark" style="padding:9px 14px;border-top:1px solid #EBDDCF;color:#1A120E;font-style:italic;">&ldquo;' . htmlspecialchars($message) . '&rdquo;</td></tr>' : '')
         . '</table>'
-        . '<p style="font-size:13px;color:#5A4D43;margin:0 0 14px 0;text-align:center;">Tap below to review days, confirm/reject, and automatically notify <strong>' . htmlspecialchars($email) . '</strong>:</p>'
+        . '<p class="ink-dark" style="font-size:13px;color:#1A120E;margin:0 0 14px 0;text-align:center;">Tap below to review days, confirm/reject, and automatically notify <strong>' . htmlspecialchars($email) . '</strong>:</p>'
         . '<div style="text-align:center;margin:18px 0;">'
-        . '<a href="' . htmlspecialchars($acceptUrl) . '" style="display:inline-block;background:#059669;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:bold;padding:12px 22px;border-radius:10px;margin:4px;">✓ Review &amp; Accept Invite</a>'
-        . '<a href="' . htmlspecialchars($declineUrl) . '" style="display:inline-block;background:#FFF1F2;color:#BE123C;border:1px solid #FECDD3;text-decoration:none;font-size:13px;font-weight:bold;padding:11px 18px;border-radius:10px;margin:4px;">✕ Decline</a>'
+        . '<a href="' . htmlspecialchars($acceptUrl) . '" style="display:inline-block;background-color:#047857;background-image:linear-gradient(#047857,#047857);color:#FFFFFF;-webkit-text-fill-color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:bold;padding:12px 22px;border-radius:10px;margin:4px;">✓ Review &amp; Accept Invite</a>'
+        . '<a href="' . htmlspecialchars($declineUrl) . '" style="display:inline-block;background-color:#FFE4E6;background-image:linear-gradient(#FFE4E6,#FFE4E6);color:#9F1239;-webkit-text-fill-color:#9F1239;border:1px solid #FDA4AF;text-decoration:none;font-size:13px;font-weight:bold;padding:11px 18px;border-radius:10px;margin:4px;">✕ Decline</a>'
         . '</div>'
-        . '<p style="text-align:center;margin:14px 0 0 0;font-size:12px;"><a href="' . htmlspecialchars($adminUrl) . '" style="color:#8C1D24;font-weight:bold;">Open Full Admin Portal</a></p>'
-        . '</div></div></body></html>';
+        . '<p style="text-align:center;margin:14px 0 0 0;font-size:12px;"><a href="' . htmlspecialchars($adminUrl) . '" class="ink-crimson" style="color:#7A141B;font-weight:bold;">Open Full Admin Portal</a></p>'
+        . '</td></tr></table>';
+
+    return wrapEmailWithDarkModeShield($inner, $siteBaseUrl, false);
 }
 
 function buildGuestInvitationEmailHtml($guestName, $approvedEvents, $passUrl, $isApproval = true) {
+    $p = parse_url($passUrl);
+    $siteBaseUrl = ($p && !empty($p['host']))
+        ? (($p['scheme'] ?? 'https') . '://' . $p['host'] . (!empty($p['port']) ? ':' . $p['port'] : ''))
+        : 'https://chandrikawedsxudong.com';
+    $base = rtrim($siteBaseUrl, '/');
+    $ivoryTile = htmlspecialchars($base . '/email_bg_ivory.png');
+    $creamTile = htmlspecialchars($base . '/email_bg_cream.png');
+    $crimsonTile = htmlspecialchars($base . '/email_bg_crimson.png');
+    $gifUrl = htmlspecialchars($base . '/email_invite_open.gif?v=3');
+
     $scheduleRows = '';
     $map = [
         'MEHENDI' => ['🌿 Mehendi Ceremony', 'Sunday, 14 February 2027', '4:00 PM onwards'],
-        'HALDI'   => ['🌼 Haldi Ceremony', 'Monday, 15 February 2027', '9:00 AM onwards'],
+        'HALDI'   => ['🌼 Haldi Ceremony', 'Monday, 15 February 2027', '9:00 AM onwards (Dress code: Yellow kurtas for men)'],
         'WEDDING' => ['👑 Wedding Ceremony', 'Monday, 15 February 2027', '3:00 PM onwards till 10:00 PM'],
     ];
     foreach ($approvedEvents as $ev) {
@@ -584,36 +670,45 @@ function buildGuestInvitationEmailHtml($guestName, $approvedEvents, $passUrl, $i
         elseif (strpos($k, 'WED') !== false || strpos($k, 'BAR') !== false) $k = 'WEDDING';
         if (isset($map[$k])) {
             list($title, $date, $time) = $map[$k];
-            $scheduleRows .= '<tr><td style="padding:10px 14px;border-bottom:1px solid #F3E7D5;"><strong style="color:#8C1D24;font-size:15px;">' . $title . '</strong><br><span style="color:#5A4D43;font-size:13px;">' . $date . ' &bull; ' . $time . '</span></td></tr>';
+            $scheduleRows .= '<tr><td class="light-cream" bgcolor="#FAF5EB" style="padding:11px 14px;border-bottom:1px solid #E5D4B3;background-color:#FAF5EB;background-image:linear-gradient(#FAF5EB,#FAF5EB);"><strong class="ink-crimson" style="color:#7A141B;font-size:15px;">' . $title . '</strong><br><span class="ink-dark" style="color:#1A120E;font-size:13px;font-weight:600;">' . $date . ' &bull; ' . $time . '</span></td></tr>';
         }
     }
 
     $headline = $isApproval ? 'Your Wedding Invitation is Confirmed!' : 'You Are Warmly Invited!';
     $intro = $isApproval
-        ? 'With immense joy, we are thrilled to inform you that your invitation request has been <strong>accepted</strong> for the following celebrations:'
+        ? 'With immense joy, we are thrilled to inform you that your invitation request has been <strong style="color:#047857;">accepted</strong> for the following celebrations:'
         : 'With immense joy and warm hearts, Chandrika &amp; Xudong joyfully invite you to celebrate our wedding ceremonies with us:';
 
-    return '<!DOCTYPE html><html><body style="margin:0;padding:24px;background-color:#FAF5EB;font-family:Georgia,serif;">'
-        . '<div style="max-width:600px;margin:0 auto;background:#FFFDF9;border:2px solid #D4AF37;border-radius:20px;overflow:hidden;box-shadow:0 12px 35px rgba(140,107,28,0.12);">'
-        . '<div style="background:linear-gradient(135deg,#8C1D24,#5E0A10);padding:28px 24px;text-align:center;color:#FFFDF9;">'
-        . '<p style="margin:0 0 6px 0;font-family:Arial,sans-serif;font-size:10px;letter-spacing:3px;text-transform:uppercase;color:#FDE68A;">SHREE GANESHAYA NAMAHA</p>'
-        . '<h1 style="margin:0;font-size:32px;font-weight:normal;font-style:italic;color:#FFFFFF;">Chandrika &amp; Xudong</h1>'
-        . '<p style="margin:8px 0 0 0;font-size:13px;color:#FDE68A;">14 &amp; 15 February 2027 &bull; Gurugram</p>'
-        . '</div>'
-        . '<div style="padding:28px 24px;color:#231C18;line-height:1.6;">'
-        . '<h2 style="margin:0 0 12px 0;color:#8C1D24;font-size:22px;font-style:italic;">' . $headline . '</h2>'
-        . '<p style="font-size:15px;margin:0 0 14px 0;">Dear <strong>' . htmlspecialchars($guestName) . '</strong>,</p>'
-        . '<p style="font-size:14px;color:#5A4D43;margin:0 0 18px 0;">' . $intro . '</p>'
-        . '<table style="width:100%;border-collapse:collapse;background:#FAF5EB;border:1px solid #EBDDCF;border-radius:12px;margin-bottom:18px;">'
+    $inner = '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="light-ivory anim-card-reveal" bgcolor="#FFFDF9" background="' . $ivoryTile . '" style="max-width:600px;width:100%;border-collapse:collapse;background-color:#FFFDF9;background-image:linear-gradient(#FFFDF9,#FFFDF9);border:2px solid #D4AF37;border-radius:20px;overflow:hidden;">'
+        // 1. Auto-opening animated royal wedding envelope GIF (works natively across Gmail, Apple Mail, Outlook)
+        . '<tr><td align="center" class="light-cream" bgcolor="#FAF5EB" background="' . $creamTile . '" style="padding:0;margin:0;background-color:#FAF5EB;background-image:linear-gradient(#FAF5EB,#FAF5EB);border-bottom:2px solid #D4AF37;">'
+        . '<a href="' . htmlspecialchars($passUrl) . '" style="display:block;text-decoration:none;">'
+        . '<img src="' . $gifUrl . '" width="600" alt="Chandrika &amp; Xudong Personalized Wedding Invitation" style="display:block;width:100%;max-width:600px;height:auto;border:0;" />'
+        . '</a>'
+        . '</td></tr>'
+        // 2. Personalized Crimson & Gold Monogram Crest Strip
+        . '<tr><td align="center" class="crimson-banner" bgcolor="#8C1D24" background="' . $crimsonTile . '" style="background-color:#8C1D24;background-image:linear-gradient(135deg,#8C1D24,#5E0A10);padding:20px 24px;text-align:center;">'
+        . '<p class="gold-ink" style="margin:0 0 6px 0;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;color:#FFE8A3;">PERSONALIZED INVITATION FOR</p>'
+        . '<h1 class="white-ink" style="margin:0;font-family:Georgia,serif;font-size:28px;font-weight:bold;font-style:italic;color:#FFFFFF;">' . htmlspecialchars($guestName) . '</h1>'
+        . '<p class="gold-ink" style="margin:6px 0 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:bold;color:#FFE8A3;">Chandrika &amp; Xudong &bull; 14 &amp; 15 February 2027</p>'
+        . '</td></tr>'
+        // 3. High-contrast Ivory Card Details Body
+        . '<tr><td class="light-ivory" bgcolor="#FFFDF9" background="' . $ivoryTile . '" style="padding:26px 24px;background-color:#FFFDF9;background-image:linear-gradient(#FFFDF9,#FFFDF9);color:#1A120E;font-family:Georgia,serif;line-height:1.6;">'
+        . '<h2 class="ink-crimson" style="margin:0 0 12px 0;color:#7A141B;font-size:22px;font-style:italic;">' . $headline . '</h2>'
+        . '<p class="ink-dark" style="font-size:15px;color:#1A120E;margin:0 0 12px 0;">Dear <strong>' . htmlspecialchars($guestName) . '</strong>,</p>'
+        . '<p class="ink-dark" style="font-size:14px;color:#1A120E;margin:0 0 18px 0;font-family:Arial,Helvetica,sans-serif;">' . $intro . '</p>'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="light-cream" bgcolor="#FAF5EB" background="' . $creamTile . '" style="width:100%;border-collapse:collapse;background-color:#FAF5EB;background-image:linear-gradient(#FAF5EB,#FAF5EB);border:1px solid #D4AF37;border-radius:12px;margin-bottom:20px;font-family:Arial,Helvetica,sans-serif;">'
         . $scheduleRows
-        . '<tr><td style="padding:10px 14px;font-size:13px;color:#5A4D43;"><strong style="color:#8C6B1C;">📍 Venue:</strong> The Club International, Sector 109, Palam Vihar, Gurugram</td></tr>'
+        . '<tr><td class="light-cream ink-dark" bgcolor="#FAF5EB" style="padding:11px 14px;font-size:13px;color:#1A120E;background-color:#FAF5EB;background-image:linear-gradient(#FAF5EB,#FAF5EB);"><strong class="ink-gold" style="color:#5C3E0B;">📍 Venue:</strong> <strong>The Club International</strong>, Sector 109, Palam Vihar, Gurugram</td></tr>'
         . '</table>'
-        . '<div style="text-align:center;margin:24px 0;">'
-        . '<a href="' . htmlspecialchars($passUrl) . '" style="display:inline-block;background:linear-gradient(90deg,#8C1D24,#B71C1C);color:#FFFFFF;text-decoration:none;font-family:Arial,sans-serif;font-size:12px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;padding:14px 28px;border-radius:999px;">View Your Invitation Pass</a>'
+        . '<div style="text-align:center;margin:22px 0;">'
+        . '<a href="' . htmlspecialchars($passUrl) . '" style="display:inline-block;background-color:#8C1D24;background-image:linear-gradient(90deg,#8C1D24,#B71C1C);color:#FFFFFF;-webkit-text-fill-color:#FFFFFF;text-decoration:none;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;padding:14px 28px;border-radius:999px;">Open Personalized Invitation Card</a>'
         . '</div>'
-        . '<hr style="border:none;border-top:1px solid #EBDDCF;margin:20px 0;">'
-        . '<p style="font-size:12px;color:#8C6B1C;text-align:center;margin:0;">Inquiries: rsvp@chandrikawedsxudong.com &bull; chandrikawedsxudong.com</p>'
-        . '</div></div></body></html>';
+        . '<hr style="border:none;border-top:1px solid #E5D4B3;margin:20px 0;">'
+        . '<p class="ink-gold" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:bold;color:#5C3E0B;text-align:center;margin:0;">Inquiries: rsvp@chandrikawedsxudong.com &bull; chandrikawedsxudong.com</p>'
+        . '</td></tr></table>';
+
+    return wrapEmailWithDarkModeShield($inner, $siteBaseUrl, true);
 }
 
 function sendTelegramNotification($text, $pdo) {
@@ -824,9 +919,8 @@ OFFICIAL WEDDING DETAILS:
   * Baraat Procession: Monday, 15 Feb 2027, {$timeBaraat}.
   * Wedding Ceremony: Monday, 15 Feb 2027, {$timeWedding} under the Grand Mandap.
 - Dining: Royal banquet featuring live chaat stations, exquisite vegetarian delicacies, and authentic festive regional dishes at all ceremonies.
-- Cultural Etiquette (Indian-Chinese Fusion):
-  * International/Chinese guests: Festive pastels or Indian ethnic attire (kurtas/sarees/lehengas) are warmly welcomed. Avoid all-black or plain white funeral attire.
-  * Blessings / Gifts: Your warm presence is the greatest gift. Double happiness (双喜) blessings or traditional contributions are gratefully accepted.
+- Dress Code Policy (STRICT): ONLY the Haldi ceremony has a dress code, which is \"Yellow kurtas for men\". There is NO dress code for Mehendi, Wedding, or any other event — guests are free to wear any comfortable or festive attire they prefer.
+- Blessings / Gifts: Your warm presence is the greatest gift. Double happiness (双喜) blessings or traditional contributions are gratefully accepted.
 - Escalation: The Wedding Host Team. Official contact email: rsvp@chandrikawedsxudong.com.
 
 BEHAVIORAL GUIDELINES:
